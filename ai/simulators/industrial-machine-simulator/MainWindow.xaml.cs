@@ -25,10 +25,13 @@ namespace Symulator
         private readonly DispatcherTimer timer;
         private readonly TelemetrySerializer serializer;
         private readonly TelemetryValidator validator;
+        private readonly MqttService mqttService;
         public MainWindow()
         {
             InitializeComponent();
             simulator = new MachineSimulator();
+            mqttService = new MqttService();
+            Loaded += MainWindow_Loaded;
             serializer = new TelemetrySerializer();
             validator = new TelemetryValidator();
 
@@ -37,8 +40,25 @@ namespace Symulator
             timer.Tick += Timer_Tick;
             timer.Start();
 
+
             UpdateInterface(simulator.CurrentData);
         }
+        private void MainWindow_Loaded(object sender, RoutedEventArgs e)
+        {
+            if (mqttService.IsConnected)
+            {
+                System.Diagnostics.Debug.WriteLine(
+                    "[MQTT] Połączono z brokerem."
+                );
+            }
+            else
+            {
+                System.Diagnostics.Debug.WriteLine(
+                    "[MQTT] Brak połączenia z brokerem."
+                );
+            }
+        }
+
         private void StartButton_Click(object sender, RoutedEventArgs e)
         {
             simulator.Start();
@@ -53,7 +73,7 @@ namespace Symulator
             UpdateInterface(simulator.CurrentData);
         }
 
-        private void Timer_Tick(object? sender, EventArgs e)
+        private async void Timer_Tick(object? sender, EventArgs e)
         {
             TelemetryData data = simulator.Update();
 
@@ -67,13 +87,36 @@ namespace Symulator
 
                 bool isValid = validator.IsValid(json);
 
-                if (isValid)
+                if (!isValid)
                 {
-                    System.Diagnostics.Debug.WriteLine("[OK] Wiadomość JSON poprawna:");
+                    System.Diagnostics.Debug.WriteLine(
+                        "[BŁĄD] Wiadomość JSON niezgodna ze schematem!"
+                    );
+                    return;
+                }
+
+                System.Diagnostics.Debug.WriteLine(
+                    "[OK] Wiadomość JSON poprawna."
+                );
+
+                if (mqttService.IsConnected)
+                {
+                    try
+                    {
+                        await mqttService.PublishTelemetryAsync(json);
+                    }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Debug.WriteLine(
+                            $"[MQTT] Błąd wysyłania: {ex.Message}"
+                        );
+                    }
                 }
                 else
                 {
-                    System.Diagnostics.Debug.WriteLine("[BŁĄD] Wiadomość JSON niezgodna ze schematem!");
+                    System.Diagnostics.Debug.WriteLine(
+                        "[MQTT] Brak połączenia – wiadomość nie została wysłana."
+                    );
                 }
 
                 System.Diagnostics.Debug.WriteLine(json);
