@@ -1,5 +1,6 @@
-"""Connecting a simulated device to the MQTT broker (mosquitto, see docker-compose.yml).
+"""Connecting a simulated device to the MQTT broker (RabbitMQ, see broker/README.md).
 
+Plain MQTT over TCP locally; MQTT over WebSocket (wss://<CloudFront domain>/mqtt) in AWS.
 paho-mqtt is imported lazily, so --dry-run works without it.
 """
 
@@ -17,9 +18,15 @@ if TYPE_CHECKING:
 
 DEFAULT_PORT = 1883
 DEFAULT_TLS_PORT = 8883
+DEFAULT_WS_PORT = 80
+DEFAULT_WSS_PORT = 443
+DEFAULT_WS_PATH = "/mqtt"
 DEFAULT_TOPIC_PREFIX = "enviromapper/telemetry"
+TRANSPORTS = ("tcp", "websockets")
 # At least once: the broker acknowledges every message. Consumers drop duplicates by messageId.
 QOS = 1
+# Below CloudFront's idle timeout, so a WebSocket connection stays open between messages.
+KEEPALIVE = 30
 CONNECT_TIMEOUT = 10.0
 PUBLISH_TIMEOUT = 10.0
 
@@ -44,10 +51,18 @@ class MqttSettings:
     password: str | None = None
     tls: bool = False
     topic_prefix: str = DEFAULT_TOPIC_PREFIX
+    transport: str = "tcp"
+    ws_path: str = DEFAULT_WS_PATH
 
 
 def _flag(value: str | None) -> bool:
     return (value or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _default_port(transport: str, tls: bool) -> int:
+    if transport == "websockets":
+        return DEFAULT_WSS_PORT if tls else DEFAULT_WS_PORT
+    return DEFAULT_TLS_PORT if tls else DEFAULT_PORT
 
 
 def mqtt_settings(env: Mapping[str, str]) -> MqttSettings:
@@ -55,9 +70,12 @@ def mqtt_settings(env: Mapping[str, str]) -> MqttSettings:
     if not host:
         raise ConfigError("Set MQTT_HOST in ai/.env - see ai/.env.example.")
     tls = _flag(env.get("MQTT_TLS"))
+    transport = (env.get("MQTT_TRANSPORT") or "tcp").strip().lower()
+    if transport not in TRANSPORTS:
+        raise ConfigError(f"MQTT_TRANSPORT must be tcp or websockets, not {transport!r}.")
     port_value = env.get("MQTT_PORT")
     try:
-        port = int(port_value) if port_value else (DEFAULT_TLS_PORT if tls else DEFAULT_PORT)
+        port = int(port_value) if port_value else _default_port(transport, tls)
     except ValueError:
         raise ConfigError(f"MQTT_PORT must be a number, not {port_value!r}.") from None
     return MqttSettings(
@@ -67,6 +85,8 @@ def mqtt_settings(env: Mapping[str, str]) -> MqttSettings:
         password=env.get("MQTT_PASSWORD") or None,
         tls=tls,
         topic_prefix=(env.get("MQTT_TOPIC_PREFIX") or DEFAULT_TOPIC_PREFIX).rstrip("/"),
+        transport=transport,
+        ws_path=env.get("MQTT_WS_PATH") or DEFAULT_WS_PATH,
     )
 
 
@@ -99,7 +119,11 @@ class DeviceClient:
 async def connect(settings: MqttSettings, device_id: str) -> DeviceClient:
     import paho.mqtt.client as mqtt
 
-    client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=device_id)
+    client = mqtt.Client(
+        mqtt.CallbackAPIVersion.VERSION2, client_id=device_id, transport=settings.transport
+    )
+    if settings.transport == "websockets":
+        client.ws_set_options(path=settings.ws_path)
     if settings.username:
         client.username_pw_set(settings.username, settings.password)
     if settings.tls:
@@ -117,7 +141,7 @@ async def connect(settings: MqttSettings, device_id: str) -> DeviceClient:
     client.on_connect = on_connect
     where = f"{device_id} ({settings.host}:{settings.port})"
     try:
-        await asyncio.to_thread(client.connect, settings.host, settings.port)
+        await asyncio.to_thread(client.connect, settings.host, settings.port, KEEPALIVE)
     except OSError as error:
         raise DeviceConnectionError(f"{where}: {error}") from error
     client.loop_start()

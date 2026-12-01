@@ -22,15 +22,22 @@ pip install -r requirements-dev.txt
 
 ### Connection settings
 
-The broker is the `mqtt` service (Eclipse Mosquitto) from [docker-compose.yml](../docker-compose.yml):
+The broker is the `broker` service (RabbitMQ with MQTT, [broker/README.md](../broker/README.md))
+from [docker-compose.yml](../docker-compose.yml):
 
 ```bash
-docker compose up -d mqtt     # from the repository root; needs the root .env (cp .env.example .env)
-cp ai/.env.example ai/.env    # defaults point at localhost:1883
+docker compose up -d broker   # from the repository root; needs the root .env (cp .env.example .env)
+cp ai/.env.example ai/.env    # localhost:1883, user device; set MQTT_PASSWORD = BROKER_DEVICE_PASSWORD
 ```
 
-`ai/.env` (git-ignored, template in [.env.example](.env.example)) holds `MQTT_HOST`, `MQTT_PORT`
-and, for a broker that needs them, `MQTT_USERNAME`, `MQTT_PASSWORD` and `MQTT_TLS=true`.
+`ai/.env` (git-ignored, template in [.env.example](.env.example)) holds `MQTT_HOST`, `MQTT_PORT`,
+`MQTT_USERNAME`, `MQTT_PASSWORD` and, if needed, `MQTT_TLS=true`. The broker lets each device
+publish only to its own topic, so the device ID has to match the topic — the simulator does that.
+
+To send to the AWS environment, use MQTT over WebSocket through CloudFront:
+`MQTT_HOST=<tofu output -raw cloudfront_domain>`, `MQTT_TRANSPORT=websockets`, `MQTT_TLS=true`
+(port 443, path `/mqtt`), and the device password from SSM — see
+[infra/terraform/README.md](../infra/terraform/README.md#connecting).
 
 ### Running
 
@@ -50,11 +57,9 @@ python -m simulators.run_simulator --mode industry --device-id sim-industry-02 -
 | `--dry-run` | off | print the messages as JSON lines instead of sending them |
 | `--env-file` | `ai/.env` | connection settings; variables already in the environment win |
 
-To watch the messages arrive:
-
-```bash
-docker compose exec mqtt mosquitto_sub -t 'enviromapper/telemetry/#' -v
-```
+To watch the messages arrive, open the broker's management UI (http://localhost:15672, user
+`admin`): every message lands in the `ingest.telemetry` queue — **Queues** → `ingest.telemetry` →
+**Get messages**. See [broker/README.md](../broker/README.md#watching-messages).
 
 ### How the readings are generated
 
