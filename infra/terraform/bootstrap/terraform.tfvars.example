@@ -1,0 +1,19 @@
+# Copy to terraform.tfvars (git-ignored, the addresses are personal data) and fill in.
+
+# Same region as ../
+# region = "eu-central-1"
+
+# One IAM user per person (the key is the user name). Leave out whoever already has an IAM user.
+team_members = {
+  # alice = {
+  #   email = "alice@student.example.edu"
+  # }
+  # bob = {
+  #   email   = "bob@example.com"
+  #   console = false # no console password (and so no `aws login`)
+  # }
+}
+
+# Account-wide monthly cost alerts.
+# budget_contact_emails = ["alice@example.com"]
+# budget_amount         = 25

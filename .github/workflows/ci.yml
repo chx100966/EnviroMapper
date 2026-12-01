@@ -170,8 +170,8 @@ jobs:
         with:
           tofu_version: '1.13.2'
           tofu_wrapper: false # plain binary, so output can go straight to files
-      # No Azure credentials in CI — no plan; `tofu test` runs against mocked providers.
-      # Two root configurations: . (the environment) and bootstrap/ (team access, state storage).
+      # No AWS credentials in CI — no plan; `tofu test` runs against mocked providers.
+      # Two root configurations: . (the environment) and bootstrap/ (team access, state bucket, budget).
       - name: Init
         id: init
         run: |

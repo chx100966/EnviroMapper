@@ -42,7 +42,7 @@ We follow [Conventional Commits](https://www.conventionalcommits.org/).
 | `refactor` | Code restructuring — no feature or fix |
 | `test` | Adding or fixing tests |
 | `chore` | Build process, dependencies, CI config |
-| `infra` | Azure / IaC changes |
+| `infra` | AWS / IaC changes |
 
 ### Scopes
 
@@ -54,7 +54,7 @@ We follow [Conventional Commits](https://www.conventionalcommits.org/).
 feat(backend): add device registration endpoint
 fix(ai): correct anomaly threshold for agriculture mode
 chore(frontend): upgrade React to v19
-infra: add Key Vault secret for the API
+infra: add an SSM parameter for the API
 docs: update quick start instructions
 ```
 

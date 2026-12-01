@@ -1,3 +1,5 @@
 # Shell scripts must keep LF line endings, also on Windows checkouts:
 # with CRLF, bash in the Postgres container fails to run db/init/01-init.sh.
 *.sh text eol=lf
+# Same for the EC2 user data script that OpenTofu renders from this template.
+*.tftpl text eol=lf
