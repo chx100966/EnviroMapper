@@ -1,18 +1,23 @@
-# Local development environment. Usage: see db/README.md.
+# Local development environment. Usage: see db/README.md and broker/README.md.
 #   cp .env.example .env    # then set the passwords
 #   docker compose up -d
 #
-# Later services (ingest, api, frontend, ai) should wait for the database with:
+# db and broker are built from db/ and broker/ - the same images run in AWS (infra/terraform).
+#
+# Later services (ingest, api, frontend, ai) should wait for the database and the broker with:
 #   depends_on:
 #     db:
+#       condition: service_healthy
+#     broker:
 #       condition: service_healthy
 
 name: enviromapper
 
 services:
   db:
-    # PostgreSQL 17 + TimescaleDB 2.31. Pinned so every team member runs the same version.
-    image: timescale/timescaledb:2.31.0-pg17
+    # PostgreSQL 17 + TimescaleDB 2.31 with db/init/01-init.sh built in (db/Dockerfile).
+    build: ./db
+    image: enviromapper/db:local
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
@@ -26,9 +31,6 @@ services:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
-      # Mount the single file, not the whole directory: the image ships its own
-      # init scripts (000_install_timescaledb.sh, 001_timescaledb_tune.sh) there.
-      - ./db/init/01-init.sh:/docker-entrypoint-initdb.d/01-init.sh:ro
     healthcheck:
       # -h 127.0.0.1 (TCP, not the socket): during first-run init Postgres listens on the
       # socket only, so the container turns healthy only once init scripts have finished.
@@ -38,21 +40,30 @@ services:
       retries: 10
       start_period: 30s
 
-  mqtt:
-    # MQTT broker for device / simulator telemetry (topics enviromapper/telemetry/<mode>/<deviceId>).
-    image: eclipse-mosquitto:2.0.22
+  broker:
+    # RabbitMQ 4.3: MQTT for devices / the simulator (topics enviromapper/telemetry/<mode>/<deviceId>)
+    # and AMQP queues for the services. Users, permissions and queues: broker/README.md.
+    build: ./broker
+    image: enviromapper/broker:local
     restart: unless-stopped
+    environment:
+      BROKER_ADMIN_PASSWORD: ${BROKER_ADMIN_PASSWORD:?set BROKER_ADMIN_PASSWORD in .env (copy .env.example)}
+      BROKER_SERVICES_PASSWORD: ${BROKER_SERVICES_PASSWORD:?set BROKER_SERVICES_PASSWORD in .env (copy .env.example)}
+      BROKER_DEVICE_PASSWORD: ${BROKER_DEVICE_PASSWORD:?set BROKER_DEVICE_PASSWORD in .env (copy .env.example)}
     ports:
-      # Bound to localhost only: the local config allows anonymous clients.
-      - "127.0.0.1:${MQTT_PORT:-1883}:1883"
+      # All bound to localhost only.
+      - "127.0.0.1:${MQTT_PORT:-1883}:1883"           # MQTT (devices, simulator)
+      - "127.0.0.1:${MQTT_WS_PORT:-8082}:8082"        # MQTT over WebSocket: ws://localhost:8082/mqtt
+      - "127.0.0.1:${AMQP_PORT:-5672}:5672"           # AMQP (services)
+      - "127.0.0.1:${BROKER_UI_PORT:-15672}:15672"    # management UI: http://localhost:15672
     volumes:
-      - ./mqtt/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
-      - mqttdata:/mosquitto/data
+      - brokerdata:/var/lib/rabbitmq
     healthcheck:
-      test: ["CMD-SHELL", "mosquitto_sub -h 127.0.0.1 -t '$$SYS/broker/uptime' -C 1 -W 3"]
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
       interval: 10s
-      timeout: 5s
-      retries: 5
+      timeout: 10s
+      retries: 10
+      start_period: 30s
 
   adminer:
     # Optional DB browser, started only on request: docker compose --profile tools up -d
@@ -69,4 +80,4 @@ services:
 
 volumes:
   pgdata:
-  mqttdata:
+  brokerdata:

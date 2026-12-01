@@ -11,13 +11,18 @@ running on your own machine, with two databases:
 Keeping them apart means a service that only writes readings never gets access to user accounts.
 The applications join data across the two in code, not in SQL.
 
+The image is built from [Dockerfile](Dockerfile): the official TimescaleDB image with
+[init/01-init.sh](init/01-init.sh) built in. The same image runs in AWS as the `db` ECS service, with
+its data on an EBS volume and the passwords from SSM Parameter Store
+([infra/terraform/README.md](../infra/terraform/README.md)).
+
 ## Start
 
 You need Docker Desktop (on Windows with the WSL 2 backend).
 
 ```bash
-cp .env.example .env        # then set the three passwords
-docker compose up -d        # starts db (and the mqtt broker); first start creates both databases
+cp .env.example .env        # then set the passwords
+docker compose up -d        # builds and starts db (and the broker); first start creates both databases
 docker compose ps           # wait for db to be "healthy"
 ```
 
@@ -55,8 +60,8 @@ extension. The image runs it **once**, when the `pgdata` volume is empty, so tab
 ## Reset
 
 ```bash
-docker compose down -v      # deletes the pgdata volume - ALL local data is gone
-docker compose up -d        # recreated from scratch, init script runs again
+docker compose down -v      # deletes the pgdata (and brokerdata) volume - ALL local data is gone
+docker compose up -d --build   # rebuilt and recreated from scratch, init script runs again
 ```
 
 Needed after changing `01-init.sh` or the passwords in `.env` (they are only read on the first start).
