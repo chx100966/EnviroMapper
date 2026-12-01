@@ -1,19 +1,14 @@
-# One general-purpose account: AI model artefacts and (optionally) the SPA as a static website. Cost at this scale: cents per month.
-resource "azurerm_storage_account" "main" {
-  name                            = local.names.storage_account
-  resource_group_name             = azurerm_resource_group.main.name
-  location                        = azurerm_resource_group.main.location
-  account_kind                    = "StorageV2"
-  account_tier                    = "Standard"
-  account_replication_type        = "LRS"
-  min_tls_version                 = "TLS1_2"
-  allow_nested_items_to_be_public = false
-  tags                            = local.tags
+# Trained models exported by ai/ (e.g. ONNX), read by the ai service (MODELS_BUCKET). Cents a month.
+resource "aws_s3_bucket" "models" {
+  bucket        = "${local.base}-models-${random_string.suffix.result}"
+  force_destroy = true
 }
 
-# Trained models exported by ai/ (e.g. ONNX).
-resource "azurerm_storage_container" "models" {
-  name                  = "models"
-  storage_account_id    = azurerm_storage_account.main.id
-  container_access_type = "private"
+resource "aws_s3_bucket_public_access_block" "models" {
+  bucket = aws_s3_bucket.models.id
+
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
 }

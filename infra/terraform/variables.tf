@@ -4,7 +4,6 @@ variable "project" {
   default     = "enviromapper"
 
   validation {
-    # Part of the storage account name (max 24 lowercase alphanumerics in total).
     condition     = can(regex("^[a-z0-9]{3,12}$", var.project))
     error_message = "project must be 3-12 lowercase letters or digits."
   }
@@ -21,10 +20,16 @@ variable "environment" {
   }
 }
 
-variable "location" {
-  description = "Region for all regional resources. Azure for Students only allows a few regions per subscription - check the \"Allowed resource deployment regions\" policy assignment first. See README.md."
+variable "region" {
+  description = "AWS region for everything except CloudFront (global)."
   type        = string
-  default     = "germanywestcentral"
+  default     = "eu-central-1"
+}
+
+variable "availability_zone" {
+  description = "Availability zone of the instance and its data volume (they must share one). null = the region's first."
+  type        = string
+  default     = null
 }
 
 variable "tags" {
@@ -33,49 +38,88 @@ variable "tags" {
   default     = {}
 }
 
-# --- Frontend ----------------------------------------------------------------
+# --- Container host ------------------------------------------------------------------------------
 
-variable "frontend_hosting" {
-  description = "How the React SPA is hosted: \"static_web_app\" (Static Web Apps Free) or \"storage\" (Storage static website - fallback when Static Web Apps is blocked, which happens on Azure for Students). Storage by default: Static Web Apps only exists in regions our subscription doesn't allow."
+variable "instance_type" {
+  description = "EC2 instance that runs every container. t3.medium (2 vCPU, 4 GiB) fits all services with room for the AI model; a Graviton type (t4g.medium) is cheaper but needs arm64 images."
   type        = string
-  default     = "storage"
+  default     = "t3.medium"
+}
+
+variable "data_volume_size_gb" {
+  description = "Size of the EBS volume with the databases and the broker's data (gp3)."
+  type        = number
+  default     = 20
 
   validation {
-    condition     = contains(["static_web_app", "storage"], var.frontend_hosting)
-    error_message = "frontend_hosting must be \"static_web_app\" or \"storage\"."
+    condition     = var.data_volume_size_gb >= 10 && var.data_volume_size_gb <= 200
+    error_message = "data_volume_size_gb must be between 10 and 200."
   }
 }
 
-variable "static_web_app_location" {
-  description = "Region of the Static Web App resource (metadata only, content is served globally). Static Web Apps exists only in westus2, centralus, eastus2, westeurope and eastasia."
-  type        = string
-  default     = "westeurope"
-}
-
-# --- Backend API (App Service) -------------------------------------------------
-
-variable "api_dotnet_version" {
-  description = "Runtime of the backend API. Matches backend/*.csproj; .NET 8 support ends on 2026-11-10, move to \"10.0\" together with the code."
-  type        = string
-  default     = "8.0"
-}
-
-# --- Cost guards ----------------------------------------------------------------
-
-variable "log_daily_quota_gb" {
-  description = "Daily ingestion cap for Log Analytics and Application Insights. 0.1 GB/day stays well below the 5 GB/month free allowance."
+variable "snapshot_retention_days" {
+  description = "How many daily snapshots of the data volume to keep."
   type        = number
-  default     = 0.1
+  default     = 7
 }
 
-variable "budget_amount" {
-  description = "Monthly budget for the resource group, in the subscription's billing currency (USD on Azure for Students)."
-  type        = number
-  default     = 10
+# --- Services --------------------------------------------------------------------------------------
+
+variable "running_services" {
+  description = "ECS services that should run (desired count 1); the others exist with desired count 0. Add a service once its image is in ECR - see README.md."
+  type        = set(string)
+  default     = ["db", "broker"]
+
+  validation {
+    condition     = alltrue([for name in var.running_services : contains(["db", "broker", "api", "ingest", "ai", "frontend"], name)])
+    error_message = "running_services may only contain db, broker, api, ingest, ai and frontend."
+  }
 }
 
-variable "budget_contact_emails" {
-  description = "Who gets budget alerts (50%/100% actual, 100% forecast). Empty list = no budget is created."
+variable "image_tag" {
+  description = "Image tag every service runs. CI pushes a new image under this tag and forces a new deployment (README.md)."
+  type        = string
+  default     = "latest"
+}
+
+variable "mqtt_allowed_cidrs" {
+  description = "IPv4 ranges that may reach the broker's plain MQTT port 1883 directly (no TLS - e.g. your own IP/32 for testing). Devices normally use MQTT over WebSocket through CloudFront."
   type        = list(string)
   default     = []
+
+  validation {
+    condition     = alltrue([for cidr in var.mqtt_allowed_cidrs : can(cidrnetmask(cidr))])
+    error_message = "mqtt_allowed_cidrs must be IPv4 CIDR ranges, e.g. 203.0.113.10/32."
+  }
+}
+
+variable "log_retention_days" {
+  description = "How long CloudWatch keeps container logs."
+  type        = number
+  default     = 7
+
+  validation {
+    condition     = contains([1, 3, 5, 7, 14, 30], var.log_retention_days)
+    error_message = "log_retention_days must be one of 1, 3, 5, 7, 14, 30."
+  }
+}
+
+# --- Cost guards ---------------------------------------------------------------------------------
+
+variable "auto_stop_schedule" {
+  description = "EventBridge Scheduler expression that stops the instance, e.g. \"cron(0 23 * * ? *)\" (every day at 23:00). null = never stopped automatically."
+  type        = string
+  default     = null
+}
+
+variable "auto_start_schedule" {
+  description = "EventBridge Scheduler expression that starts the instance, e.g. \"cron(0 8 ? * MON-FRI *)\". null = started by hand (`aws ec2 start-instances`)."
+  type        = string
+  default     = null
+}
+
+variable "schedule_timezone" {
+  description = "Time zone of the auto stop/start expressions."
+  type        = string
+  default     = "Europe/Warsaw"
 }

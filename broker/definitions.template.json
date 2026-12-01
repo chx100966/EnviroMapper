@@ -1,0 +1,75 @@
+{
+  "vhosts": [
+    { "name": "/" }
+  ],
+  "users": [
+    { "name": "admin", "password": "@BROKER_ADMIN_PASSWORD@", "tags": ["administrator"] },
+    { "name": "services", "password": "@BROKER_SERVICES_PASSWORD@", "tags": [] },
+    { "name": "device", "password": "@BROKER_DEVICE_PASSWORD@", "tags": [] }
+  ],
+  "permissions": [
+    { "user": "admin", "vhost": "/", "configure": ".*", "write": ".*", "read": ".*" },
+    { "user": "services", "vhost": "/", "configure": ".*", "write": ".*", "read": ".*" },
+    {
+      "user": "device",
+      "vhost": "/",
+      "configure": "^mqtt-subscription-.*",
+      "write": "^(amq\\.topic|mqtt-subscription-.*)$",
+      "read": "^(amq\\.topic|mqtt-subscription-.*)$"
+    }
+  ],
+  "topic_permissions": [
+    {
+      "user": "device",
+      "vhost": "/",
+      "exchange": "amq.topic",
+      "write": "^enviromapper\\.telemetry\\.[a-z]+\\.{client_id}$",
+      "read": "^enviromapper\\.commands\\.{client_id}$"
+    }
+  ],
+  "exchanges": [
+    {
+      "name": "dead-letter",
+      "vhost": "/",
+      "type": "fanout",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    }
+  ],
+  "queues": [
+    {
+      "name": "ingest.telemetry",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": { "x-queue-type": "classic", "x-dead-letter-exchange": "dead-letter" }
+    },
+    {
+      "name": "dead-letter",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": { "x-queue-type": "classic" }
+    }
+  ],
+  "bindings": [
+    {
+      "source": "amq.topic",
+      "vhost": "/",
+      "destination": "ingest.telemetry",
+      "destination_type": "queue",
+      "routing_key": "enviromapper.telemetry.#",
+      "arguments": {}
+    },
+    {
+      "source": "dead-letter",
+      "vhost": "/",
+      "destination": "dead-letter",
+      "destination_type": "queue",
+      "routing_key": "",
+      "arguments": {}
+    }
+  ]
+}

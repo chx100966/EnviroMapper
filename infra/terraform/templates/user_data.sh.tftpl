@@ -1,0 +1,39 @@
+#!/bin/bash
+# EnviroMapper container host - runs once, at the first boot, before the ECS agent starts.
+# Rendered by OpenTofu (compute.tf); a change reaches the instance only when it is replaced.
+set -euo pipefail
+
+# Data volume (databases, broker): a separate EBS volume that outlives the instance. OpenTofu
+# attaches it right after the instance starts, so wait for it; format it only when it is blank.
+device=/dev/disk/by-id/nvme-Amazon_Elastic_Block_Store_${volume_serial}
+for _ in $(seq 1 120); do
+  [ -e "$device" ] && break
+  # Older, non-Nitro instance types show the volume under its attachment name.
+  if [ -e /dev/xvdf ]; then
+    device=/dev/xvdf
+    break
+  fi
+  sleep 5
+done
+if [ ! -e "$device" ]; then
+  echo "data volume ${volume_id} was not attached within 10 minutes" >&2
+  exit 1
+fi
+
+if ! blkid "$device" > /dev/null 2>&1; then
+  mkfs.xfs -L enviro-data "$device"
+fi
+mkdir -p /data
+echo "LABEL=enviro-data /data xfs defaults,nofail 0 2" >> /etc/fstab
+mount /data
+mkdir -p /data/postgres /data/rabbitmq
+
+# Join the cluster only now: if the volume never showed up, the agent registers with the "default"
+# cluster instead and no database ever writes to the root disk by mistake.
+# Task IAM roles are switched on for host-network tasks too (all EnviroMapper tasks are).
+cat >> /etc/ecs/ecs.config <<'EOF'
+ECS_CLUSTER=${cluster_name}
+ECS_ENABLE_TASK_IAM_ROLE=true
+ECS_ENABLE_TASK_IAM_ROLE_NETWORK_HOST=true
+ECS_CONTAINER_STOP_TIMEOUT=2m
+EOF
