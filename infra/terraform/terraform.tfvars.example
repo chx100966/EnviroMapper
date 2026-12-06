@@ -1,12 +1,17 @@
-# Copy to terraform.tfvars (git-ignored) and adjust. Everything here is optional - the defaults
-# in variables.tf are the cheapest working setup.
+# Copy to terraform.tfvars (git-ignored) and adjust. Everything here is optional - the defaults in
+# variables.tf are the cheapest setup that runs every service.
 
-# Pick one of the regions allowed for your subscription (Azure for Students: see README.md).
-# location = "germanywestcentral"
+# region = "eu-central-1"
 
-# Static Web Apps instead of the storage static website, where the subscription allows it.
-# frontend_hosting = "static_web_app"
+# Services whose image is already in ECR (see README.md, "Deploying a service").
+# running_services = ["db", "broker", "api", "ingest", "ai", "frontend"]
 
-# Budget alerts for the resource group (amount in the billing currency).
-# budget_contact_emails = ["alice@example.com"]
-# budget_amount         = 10
+# Cheaper host: t3.small (2 GiB) fits db + broker + api + ingest, but not the AI model as well.
+# instance_type = "t3.small"
+
+# Plain MQTT (no TLS) from your own address, for testing without WebSocket.
+# mqtt_allowed_cidrs = ["203.0.113.10/32"]
+
+# Stop the instance at night, start it on weekday mornings (Europe/Warsaw).
+# auto_stop_schedule  = "cron(0 23 * * ? *)"
+# auto_start_schedule = "cron(0 8 ? * MON-FRI *)"

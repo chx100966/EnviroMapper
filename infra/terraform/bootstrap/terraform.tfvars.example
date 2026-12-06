@@ -1,17 +1,19 @@
 # Copy to terraform.tfvars (git-ignored, the addresses are personal data) and fill in.
 
-# Same region as ../ (one the subscription allows).
-# location = "germanywestcentral"
+# Same region as ../
+# region = "eu-central-1"
 
-# Everyone except you. Use their school addresses: if the subscription lives in the university
-# directory they are found there; set invite = true for anyone from outside it.
+# One IAM user per person (the key is the user name). Leave out whoever already has an IAM user.
 team_members = {
   # alice = {
   #   email = "alice@student.example.edu"
   # }
   # bob = {
-  #   email  = "bob@example.com"
-  #   invite = true
-  #   roles  = ["Contributor"] # can't run `tofu apply` in ../ (it creates role assignments)
+  #   email   = "bob@example.com"
+  #   console = false # no console password (and so no `aws login`)
   # }
 }
+
+# Account-wide monthly cost alerts.
+# budget_contact_emails = ["alice@example.com"]
+# budget_amount         = 25

@@ -9,7 +9,7 @@ WSB Merito University Chorzów / Katowice
 |---|---|
 | **Supervisor** | Dr. Inż. Mariusz Mol |
 | **Team** | Bezrąk Patrycja · Grad-Drzewiecki Olaf · Gajowski Rafał |
-| **Tech stack** | C# .NET · React · Python · PyTorch · PostgreSQL / TimescaleDB · MQTT · Docker · Microsoft Azure |
+| **Tech stack** | C# .NET · React · Python · PyTorch · PostgreSQL / TimescaleDB · RabbitMQ / MQTT · Docker · AWS (ECS) |
 
 ---
 
@@ -34,16 +34,18 @@ EnviroMapper/
 ├── backend/          # C# .NET 10 Web API
 ├── frontend/         # React + TypeScript SPA
 ├── ai/               # Python / PyTorch — AI models, IoT simulators
-├── infra/            # Microsoft Azure — OpenTofu IaC (see infra/terraform/README.md)
+├── infra/            # AWS (ECS on EC2, CloudFront) — OpenTofu IaC (see infra/terraform/README.md)
 ├── schemas/          # Shared data contracts, e.g. the telemetry message format (schemas/telemetry/)
-├── db/               # Local PostgreSQL + TimescaleDB: init script, migrations (see db/README.md)
+├── db/               # PostgreSQL + TimescaleDB image: init script, migrations (see db/README.md)
+├── broker/           # RabbitMQ image: MQTT for devices + queues for services (see broker/README.md)
 └── docs/             # Documentation, mockups, diagrams
 ```
 
-Key components (Docker containers, run locally and in Azure):
-- **MQTT broker (Eclipse Mosquitto)** — device / simulator data ingestion
+Key components — every one a Docker container, the same image locally and in AWS:
+- **Message broker (RabbitMQ)** — MQTT for devices / the simulator (replaces IoT Hub) and durable
+  queues between the services
 - **PostgreSQL + TimescaleDB** — application data and sensor readings
-- **Backend API, frontend, telemetry processing** — own containers as the code arrives
+- **Backend API, frontend, telemetry ingest, AI service** — own containers as the code arrives
 
 ---
 
@@ -53,16 +55,16 @@ Key components (Docker containers, run locally and in Azure):
 - .NET 10 SDK
 - Node.js 20+
 - Python 3.11+
-- Azure CLI
-- OpenTofu 1.11+ (infrastructure only)
-- Docker (optional)
+- Docker (local database and broker)
+- AWS CLI 2.32+ and OpenTofu 1.11+ (infrastructure only)
 
 `backend/` and `frontend/` are still empty; run instructions come with the first code in each
 module. `ai/` has the IoT device simulator ([ai/README.md](ai/README.md)), and the infrastructure is
 described in [infra/terraform/README.md](infra/terraform/README.md).
 
-Local environment (PostgreSQL + TimescaleDB and the MQTT broker in Docker): `cp .env.example .env`,
-set the passwords, then `docker compose up -d`. Details in [db/README.md](db/README.md).
+Local environment (PostgreSQL + TimescaleDB and the RabbitMQ broker in Docker): `cp .env.example .env`,
+set the passwords, then `docker compose up -d`. Details in [db/README.md](db/README.md) and
+[broker/README.md](broker/README.md).
 
 ---
 

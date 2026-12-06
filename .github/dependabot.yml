@@ -1,0 +1,87 @@
+# Dependabot: automatic dependency updates + security alerts.
+# Runs inside GitHub, needs no external account or secrets.
+# Every PR targets `develop` (feature/* -> develop -> main), and the commit
+# messages follow Conventional Commits so version.yml can read them.
+version: 2
+
+updates:
+  # GitHub Actions used by .github/workflows/*
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    target-branch: "develop"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    commit-message:
+      prefix: "chore"
+    groups:
+      github-actions:
+        patterns: ["*"]
+
+  # Python simulator (ai/requirements*.txt, ai/pyproject.toml)
+  - package-ecosystem: "pip"
+    directory: "/ai"
+    target-branch: "develop"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    commit-message:
+      prefix: "chore(ai)"
+    groups:
+      ai-minor-patch:
+        update-types: ["minor", "patch"]
+
+  # Terraform providers (root module and the state bootstrap)
+  - package-ecosystem: "terraform"
+    directories:
+      - "/infra/terraform"
+      - "/infra/terraform/bootstrap"
+    target-branch: "develop"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    commit-message:
+      prefix: "chore(infra)"
+    groups:
+      terraform-providers:
+        patterns: ["*"]
+
+  # Base images of the local containers
+  - package-ecosystem: "docker"
+    directories:
+      - "/db"
+      - "/broker"
+    target-branch: "develop"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    commit-message:
+      prefix: "chore"
+
+  # Images pulled directly in docker-compose.yml (e.g. adminer)
+  - package-ecosystem: "docker-compose"
+    directory: "/"
+    target-branch: "develop"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    commit-message:
+      prefix: "chore"
+
+  # Enable once backend/ and frontend/ contain code again
+  # (Dependabot fails on a directory without a manifest).
+  # - package-ecosystem: "nuget"
+  #   directory: "/backend"
+  #   target-branch: "develop"
+  #   schedule:
+  #     interval: "weekly"
+  #   commit-message:
+  #     prefix: "chore(backend)"
+  #
+  # - package-ecosystem: "npm"
+  #   directory: "/frontend"
+  #   target-branch: "develop"
+  #   schedule:
+  #     interval: "weekly"
+  #   commit-message:
+  #     prefix: "chore(frontend)"

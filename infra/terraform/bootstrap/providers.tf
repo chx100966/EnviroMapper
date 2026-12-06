@@ -1,13 +1,11 @@
-provider "azurerm" {
-  # Subscription comes from ARM_SUBSCRIPTION_ID, like in ../ (see README.md).
-  resource_provider_registrations = "none"
-  resource_providers_to_register  = ["Microsoft.Storage"]
+# Credentials come from the AWS CLI (`aws login`, see ../README.md), so nobody commits keys.
+provider "aws" {
+  region = var.region
 
-  # The state container is managed over ARM, and nobody needs account keys for the state blobs.
-  storage_use_azuread = true
-
-  features {}
+  default_tags {
+    tags = {
+      project    = var.project
+      managed-by = "opentofu"
+    }
+  }
 }
-
-# Tenant comes from the Azure CLI login (the subscription's directory).
-provider "azuread" {}
