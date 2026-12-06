@@ -1,3 +1,3 @@
 # Simulator (simulators/). The analytics models will add theirs (torch, pandas, ...) when they arrive.
 paho-mqtt>=2.1,<3
-python-dotenv>=1.0
+python-dotenv>=1.2.4
