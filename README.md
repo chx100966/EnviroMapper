@@ -31,7 +31,7 @@ The system supports three operating modes:
 
 ```
 EnviroMapper/
-├── backend/          # C# .NET 8 Web API
+├── backend/          # C# .NET 10 Web API
 ├── frontend/         # React + TypeScript SPA
 ├── ai/               # Python / PyTorch — AI models, IoT simulators
 ├── infra/            # AWS (ECS on EC2, CloudFront) — OpenTofu IaC (see infra/terraform/README.md)
@@ -52,7 +52,7 @@ Key components — every one a Docker container, the same image locally and in A
 ## Quick start
 
 ### Prerequisites
-- .NET 8 SDK
+- .NET 10 SDK
 - Node.js 20+
 - Python 3.11+
 - Docker (local database and broker)
