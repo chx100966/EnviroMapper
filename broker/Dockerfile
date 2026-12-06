@@ -1,6 +1,6 @@
 # EnviroMapper message broker: RabbitMQ with MQTT for the devices and AMQP queues for the services.
 # The same image runs locally (docker-compose.yml) and in AWS (ECS). See broker/README.md.
-FROM rabbitmq:4.3.8-management-alpine
+FROM rabbitmq:4.4.0-management-alpine
 
 # MQTT (1883) and MQTT over WebSocket (8082, path /mqtt) next to AMQP and the management UI.
 RUN rabbitmq-plugins enable --offline rabbitmq_mqtt rabbitmq_web_mqtt
