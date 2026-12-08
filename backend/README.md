@@ -22,12 +22,12 @@ Everything in Docker (from the repository root):
 
 ```bash
 cp .env.example .env               # set the passwords, JWT_SECRET and SEED_ADMIN_PASSWORD
-docker compose up -d --build       # db, broker, ingest, api (:8081)
+docker compose up -d --build       # db, broker, ingest, api (:8081), frontend (:3000)
 docker compose --profile simulator up -d   # + three simulated devices
 ```
 
-Sign in with `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` (`POST /api/auth/login`). Devices that send
-telemetry are listed by `GET /api/devices/discovered` until an admin registers them.
+Sign in at http://localhost:3000 with `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`. Without the simulator
+the dashboard stays empty: devices appear in **Rejestr urządzeń** once they send telemetry.
 
 Outside Docker (hot reload), with `docker compose up -d db broker` running:
 

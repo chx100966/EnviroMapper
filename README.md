@@ -32,7 +32,7 @@ The system supports three operating modes:
 ```
 EnviroMapper/
 ├── backend/          # C# .NET 10: API + telemetry ingest (see backend/README.md)
-├── frontend/         # React + TypeScript SPA
+├── frontend/         # React + TypeScript web app (see frontend/README.md)
 ├── ai/               # Python / PyTorch — AI models, IoT simulators
 ├── infra/            # AWS (ECS on EC2, CloudFront) — OpenTofu IaC (see infra/terraform/README.md)
 ├── schemas/          # Shared data contracts, e.g. the telemetry message format (schemas/telemetry/)
@@ -47,7 +47,8 @@ Key components — every one a Docker container, the same image locally and in A
 - **PostgreSQL + TimescaleDB** — application data and sensor readings
 - **Telemetry ingest** — validates device messages and stores them in TimescaleDB
 - **Backend API** — sign-in, devices, readings, alarm thresholds and alerts, live feed (SignalR)
-- **Frontend, AI service** — own containers as the code arrives
+- **Frontend** — web app: dashboard, device charts, alerts, administration
+- **AI service** — own container once the models arrive
 
 ---
 
@@ -55,7 +56,7 @@ Key components — every one a Docker container, the same image locally and in A
 
 ### Prerequisites
 - .NET 10 SDK
-- Node.js 20+
+- Node.js 22+
 - Python 3.11+
 - Docker (local database and broker)
 - AWS CLI 2.32+ and OpenTofu 1.11+ (infrastructure only)
@@ -64,15 +65,14 @@ The whole system runs locally in Docker — only Docker is needed for that:
 
 ```bash
 cp .env.example .env                        # set the passwords, JWT_SECRET, SEED_ADMIN_PASSWORD
-docker compose up -d --build                # db, broker, ingest, api
+docker compose up -d --build                # db, broker, ingest, api, frontend
 docker compose --profile simulator up -d    # three simulated devices sending telemetry
 ```
 
-The API is on http://localhost:8081/api: sign in with `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`
-(`POST /api/auth/login`), then register the simulated devices (`GET /api/devices/discovered`). `frontend/`
-is still empty.
+Open http://localhost:3000 and sign in with `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`; register the
+simulated devices in **Rejestr urządzeń**. The API is on http://localhost:8081/api.
 
-Module details: [backend/README.md](backend/README.md),
+Module details: [backend/README.md](backend/README.md), [frontend/README.md](frontend/README.md),
 [ai/README.md](ai/README.md) (simulator), [db/README.md](db/README.md), [broker/README.md](broker/README.md),
 [infra/terraform/README.md](infra/terraform/README.md) (AWS).
 
