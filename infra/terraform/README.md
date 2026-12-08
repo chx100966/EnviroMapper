@@ -132,10 +132,10 @@ image has to follow this contract:
 |---|---|---|---|
 | `db` | [db/](../../db/) | 5432 | `POSTGRES_PASSWORD`, `APP_DB_PASSWORD`, `TELEMETRY_DB_PASSWORD` |
 | `broker` | [broker/](../../broker/) | 1883, 5672, 8082, 15672 | `BROKER_ADMIN_PASSWORD`, `BROKER_SERVICES_PASSWORD`, `BROKER_DEVICE_PASSWORD` |
-| `api` | `backend/` | 8081 (`ASPNETCORE_HTTP_PORTS`), routes under `/api` | `ConnectionStrings__App`, `ConnectionStrings__Telemetry` (Npgsql), `Broker__Url` (amqp://), `Jwt__SecretKey` |
-| `ingest` | — | nothing | `TELEMETRY_DB_URL` (postgresql://), `BROKER_URL` (amqp://) |
+| `api` | `backend/` ([Dockerfile](../../backend/Dockerfile)) | 8081 (`ASPNETCORE_HTTP_PORTS`), routes under `/api` | `ConnectionStrings__App`, `ConnectionStrings__Telemetry` (Npgsql), `Broker__Url` (amqp://), `Jwt__SecretKey`, `Seed__AdminPassword`; plain env `Seed__AdminEmail` (`admin_email`) |
+| `ingest` | repository root, [backend/Dockerfile.ingest](../../backend/Dockerfile.ingest) | nothing | `TELEMETRY_DB_URL` (postgresql://), `BROKER_URL` (amqp://) |
 | `ai` | `ai/` | 8090 (`PORT`), internal only | `TELEMETRY_DB_URL`, `BROKER_URL`; plain env `MODELS_BUCKET`, `AWS_REGION` |
-| `frontend` | `frontend/` | 8080, serves the SPA, calls the API at `/api` (same origin, no CORS) | — |
+| `frontend` | `frontend/` ([Dockerfile](../../frontend/Dockerfile)) | 8080, serves the SPA, calls the API at `/api` (same origin, no CORS) | — |
 
 Every service reaches Postgres at `127.0.0.1:5432` and the broker at `127.0.0.1:5672` (host
 networking). The connection strings already contain the generated passwords.
@@ -145,6 +145,8 @@ To ship a new version, push the image under the same tag and restart the service
 ```bash
 docker build -t "$REGISTRY/enviromapper/api:latest" ../../backend
 docker push "$REGISTRY/enviromapper/api:latest"
+# ingest is built from the repository root (it embeds the telemetry schema and migrations):
+#   docker build -f ../../backend/Dockerfile.ingest -t "$REGISTRY/enviromapper/ingest:latest" ../..
 aws ecs update-service --cluster enviromapper-dev --service api --force-new-deployment
 ```
 
@@ -160,6 +162,7 @@ means a few seconds of downtime for that service. Automating this in GitHub Acti
 | App and API | `tofu output app_url` — the API is `<app_url>/api/...` |
 | Devices, simulator | MQTT over WebSocket: `tofu output mqtt_websocket_url`, user `device`, password from `tofu output -raw device_password_command` (run the printed command). Simulator settings: [ai/.env.example](../../ai/.env.example) |
 | Database, broker UI, AMQP | Session Manager tunnel, e.g. `tofu output -json port_forward_commands`, then `localhost:5432` / `http://localhost:15672` |
+| Web app sign-in | `admin_email` (default `admin@enviromapper.local`), password: `aws ssm get-parameter --region <region> --name /enviromapper/dev/api/admin-password --with-decryption --query Parameter.Value --output text` |
 | Passwords | `aws ssm get-parameters-by-path --path /enviromapper/dev --recursive --with-decryption --query "Parameters[].[Name,Value]" --output table` |
 | Shell in a container | `aws ecs execute-command --cluster enviromapper-dev --task <task id> --container db --interactive --command "psql -U postgres"` |
 | Logs | `aws logs tail /ecs/enviromapper-dev/broker --follow` |

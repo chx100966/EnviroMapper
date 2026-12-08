@@ -60,16 +60,19 @@ locals {
         ASPNETCORE_HTTP_PORTS = tostring(local.web_ports.api)
         # CloudFront is in front: take the scheme and client IP from X-Forwarded-* headers.
         ASPNETCORE_FORWARDEDHEADERS_ENABLED = "true"
+        # First administrator, created on the first start (password: SSM api/admin-password).
+        Seed__AdminEmail = var.admin_email
       }
       secrets = {
         ConnectionStrings__App       = "connections/app-db"
         ConnectionStrings__Telemetry = "connections/telemetry-db"
         Broker__Url                  = "connections/broker-url"
         Jwt__SecretKey               = "api/jwt-signing-key"
+        Seed__AdminPassword          = "api/admin-password"
       }
     }
 
-    # Telemetry ingest: ingest.telemetry queue -> validation -> TimescaleDB.
+    # Telemetry ingest: ingest.telemetry queue -> validation -> TimescaleDB (backend/Dockerfile.ingest).
     ingest = {
       memory = 256
       secrets = {
