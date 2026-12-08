@@ -18,9 +18,12 @@ using Npgsql;
 //   Seed__AdminEmail, Seed__AdminPassword                 first administrator, created when there are no users
 var builder = WebApplication.CreateBuilder(args);
 
+// snake_case tables and columns, like the telemetry database (db/telemetry/migrations), so hand-written
+// SQL needs no quoted identifiers in either database.
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("App")
-        ?? throw new InvalidOperationException("ConnectionStrings:App is not set")));
+            ?? throw new InvalidOperationException("ConnectionStrings:App is not set"))
+        .UseSnakeCaseNamingConvention());
 
 var telemetryConnection = builder.Configuration.GetConnectionString("Telemetry")
     ?? throw new InvalidOperationException("ConnectionStrings:Telemetry is not set");

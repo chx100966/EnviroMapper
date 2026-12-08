@@ -58,6 +58,10 @@ extension. The image runs it **once**, when the `pgdata` volume is empty, so tab
   (hypertables and other TimescaleDB features are not something EF Core can express), applied by the
   ingest service when it starts.
 
+Both databases use **snake_case** for tables, columns, keys and indexes (`users.display_name`,
+`readings.device_id`), so SQL written by hand needs no quoted identifiers. EF Core gets there through
+`UseSnakeCaseNamingConvention()` (EFCore.NamingConventions); write the telemetry SQL files the same way.
+
 ## Reset
 
 ```bash
