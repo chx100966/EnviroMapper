@@ -2,14 +2,13 @@
 #   cp .env.example .env    # then set the passwords
 #   docker compose up -d
 #
-# db and broker are built from db/ and broker/ - the same images run in AWS (infra/terraform).
-#
-# Later services (ingest, api, frontend, ai) should wait for the database and the broker with:
-#   depends_on:
-#     db:
-#       condition: service_healthy
-#     broker:
-#       condition: service_healthy
+# Every service is built from this repository - the same images run in AWS (infra/terraform):
+#   db, broker     database and message broker
+#   ingest         broker queue -> validation -> TimescaleDB (backend/Dockerfile.ingest)
+#   api            REST API + live feed under /api, http://localhost:8081 (backend/Dockerfile)
+# Optional:
+#   docker compose --profile simulator up -d   three simulated devices sending telemetry
+#   docker compose --profile tools up -d       Adminer (DB browser)
 
 name: enviromapper
 
@@ -64,6 +63,59 @@ services:
       timeout: 10s
       retries: 10
       start_period: 30s
+
+  ingest:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile.ingest
+    image: enviromapper/ingest:local
+    restart: unless-stopped
+    environment:
+      TELEMETRY_DB_URL: postgresql://enviromapper_telemetry:${TELEMETRY_DB_PASSWORD}@db:5432/enviromapper_telemetry
+      BROKER_URL: amqp://services:${BROKER_SERVICES_PASSWORD}@broker:5672/%2F
+    depends_on:
+      db:
+        condition: service_healthy
+      broker:
+        condition: service_healthy
+
+  api:
+    build: ./backend
+    image: enviromapper/api:local
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${API_ENVIRONMENT:-Development}
+      ConnectionStrings__App: Host=db;Port=5432;Database=enviromapper_app;Username=enviromapper_app;Password=${APP_DB_PASSWORD}
+      ConnectionStrings__Telemetry: Host=db;Port=5432;Database=enviromapper_telemetry;Username=enviromapper_telemetry;Password=${TELEMETRY_DB_PASSWORD}
+      Broker__Url: amqp://services:${BROKER_SERVICES_PASSWORD}@broker:5672/%2F
+      Jwt__SecretKey: ${JWT_SECRET:?set JWT_SECRET in .env (copy .env.example)}
+      Seed__AdminEmail: ${SEED_ADMIN_EMAIL:-admin@enviromapper.local}
+      Seed__AdminPassword: ${SEED_ADMIN_PASSWORD:?set SEED_ADMIN_PASSWORD in .env (copy .env.example)}
+    ports:
+      - "127.0.0.1:${API_PORT:-8081}:8081"
+    depends_on:
+      db:
+        condition: service_healthy
+      broker:
+        condition: service_healthy
+
+  simulator:
+    # One simulated device per mode, publishing over MQTT like real devices: docker compose --profile simulator up -d
+    build:
+      context: ./ai
+      dockerfile: Dockerfile.simulator
+    image: enviromapper/simulator:local
+    profiles: ["simulator"]
+    restart: unless-stopped
+    command: ["--interval", "${SIMULATOR_INTERVAL:-15}"]
+    environment:
+      MQTT_HOST: broker
+      MQTT_PORT: "1883"
+      MQTT_USERNAME: device
+      MQTT_PASSWORD: ${BROKER_DEVICE_PASSWORD}
+    depends_on:
+      broker:
+        condition: service_healthy
 
   adminer:
     # Optional DB browser, started only on request: docker compose --profile tools up -d

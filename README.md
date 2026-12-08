@@ -31,7 +31,7 @@ The system supports three operating modes:
 
 ```
 EnviroMapper/
-├── backend/          # C# .NET 10 Web API
+├── backend/          # C# .NET 10: API + telemetry ingest (see backend/README.md)
 ├── frontend/         # React + TypeScript SPA
 ├── ai/               # Python / PyTorch — AI models, IoT simulators
 ├── infra/            # AWS (ECS on EC2, CloudFront) — OpenTofu IaC (see infra/terraform/README.md)
@@ -45,7 +45,9 @@ Key components — every one a Docker container, the same image locally and in A
 - **Message broker (RabbitMQ)** — MQTT for devices / the simulator (replaces IoT Hub) and durable
   queues between the services
 - **PostgreSQL + TimescaleDB** — application data and sensor readings
-- **Backend API, frontend, telemetry ingest, AI service** — own containers as the code arrives
+- **Telemetry ingest** — validates device messages and stores them in TimescaleDB
+- **Backend API** — sign-in, devices, readings, alarm thresholds and alerts, live feed (SignalR)
+- **Frontend, AI service** — own containers as the code arrives
 
 ---
 
@@ -58,13 +60,21 @@ Key components — every one a Docker container, the same image locally and in A
 - Docker (local database and broker)
 - AWS CLI 2.32+ and OpenTofu 1.11+ (infrastructure only)
 
-`backend/` and `frontend/` are still empty; run instructions come with the first code in each
-module. `ai/` has the IoT device simulator ([ai/README.md](ai/README.md)), and the infrastructure is
-described in [infra/terraform/README.md](infra/terraform/README.md).
+The whole system runs locally in Docker — only Docker is needed for that:
 
-Local environment (PostgreSQL + TimescaleDB and the RabbitMQ broker in Docker): `cp .env.example .env`,
-set the passwords, then `docker compose up -d`. Details in [db/README.md](db/README.md) and
-[broker/README.md](broker/README.md).
+```bash
+cp .env.example .env                        # set the passwords, JWT_SECRET, SEED_ADMIN_PASSWORD
+docker compose up -d --build                # db, broker, ingest, api
+docker compose --profile simulator up -d    # three simulated devices sending telemetry
+```
+
+The API is on http://localhost:8081/api: sign in with `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`
+(`POST /api/auth/login`), then register the simulated devices (`GET /api/devices/discovered`). `frontend/`
+is still empty.
+
+Module details: [backend/README.md](backend/README.md),
+[ai/README.md](ai/README.md) (simulator), [db/README.md](db/README.md), [broker/README.md](broker/README.md),
+[infra/terraform/README.md](infra/terraform/README.md) (AWS).
 
 ---
 
@@ -77,7 +87,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for commit conventions, branch strategy, 
 ## Project phases
 
 - [x] Phase 1 — Analysis & Design
-- [ ] Phase 2 — Data ingestion (MQTT + Simulator)
+- [x] Phase 2 — Data ingestion (MQTT + Simulator)
 - [ ] Phase 3 — AI & Data Analysis
 - [ ] Phase 4 — Web Application Development
 
