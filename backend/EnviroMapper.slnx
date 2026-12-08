@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/EnviroMapper.Api/EnviroMapper.Api.csproj" />
+    <Project Path="src/EnviroMapper.Contracts/EnviroMapper.Contracts.csproj" />
+    <Project Path="src/EnviroMapper.Ingest/EnviroMapper.Ingest.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/EnviroMapper.Tests/EnviroMapper.Tests.csproj" />
+  </Folder>
+</Solution>

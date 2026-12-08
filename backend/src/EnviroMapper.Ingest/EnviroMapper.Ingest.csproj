@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Dapper" Version="2.1.100" />
+    <PackageReference Include="JsonSchema.Net" Version="9.7.1" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.16" />
+    <PackageReference Include="Npgsql" Version="10.0.4" />
+    <PackageReference Include="RabbitMQ.Client" Version="7.3.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\EnviroMapper.Contracts\EnviroMapper.Contracts.csproj" />
+  </ItemGroup>
+
+  <!-- The shared contract and the telemetry migrations live outside backend/; they are built into the
+       assembly, so the image needs the repository root as build context (Dockerfile.ingest). -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\..\schemas\telemetry\v1.schema.json" LogicalName="telemetry.v1.schema.json" />
+    <EmbeddedResource Include="..\..\..\db\telemetry\migrations\*.sql" LogicalName="migrations.%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

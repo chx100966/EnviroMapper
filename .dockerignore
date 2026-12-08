@@ -1,0 +1,10 @@
+# For images built with the repository root as context (backend/Dockerfile.ingest).
+.git
+**/bin/
+**/obj/
+**/node_modules/
+**/.venv/
+**/__pycache__/
+infra/
+.env
+**/.env
