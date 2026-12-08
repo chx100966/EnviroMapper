@@ -46,6 +46,10 @@ amq.topic ──enviromapper.telemetry.#──▶ ingest.telemetry  (queue, dura
                                               │ rejected messages
                                               ▼
                                         dead-letter (exchange) ──▶ dead-letter (queue)
+
+ingest service ──stored, valid messages──▶ telemetry.validated (topic exchange, key <mode>.<deviceId>)
+                                              ├──▶ API (own exclusive queue): live feed + threshold alerts
+                                              └──▶ AI service (later): bind a durable queue of its own
 ```
 
 - `ingest.telemetry` collects every telemetry message even while the ingest service is down, so
@@ -53,6 +57,9 @@ amq.topic ──enviromapper.telemetry.#──▶ ingest.telemetry  (queue, dura
 - A consumer that can't process a message (fails the [telemetry schema](../schemas/telemetry/README.md))
   rejects it without requeueing (`basic.reject`/`nack`, `requeue=false`); it lands in `dead-letter`
   for inspection.
+- `telemetry.validated` carries only what passed validation and was stored (JSON of
+  `ValidatedTelemetry` in `backend/src/EnviroMapper.Contracts`), so later consumers never see raw
+  device input. A duplicate (same device, sensor and timestamp) is not published again.
 - Routing keys keep the topic levels: `enviromapper.telemetry.weather.sim-weather-01`. Bind your own
   queue with `enviromapper.telemetry.weather.*` to get one mode only.
 
