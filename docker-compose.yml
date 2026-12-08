@@ -131,7 +131,7 @@ services:
 
   adminer:
     # Optional DB browser, started only on request: docker compose --profile tools up -d
-    image: adminer:5.4.1
+    image: adminer:5.5.0
     profiles: ["tools"]
     restart: unless-stopped
     environment:
