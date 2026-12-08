@@ -1,0 +1,119 @@
+// Shapes returned by the EnviroMapper API (backend/src/EnviroMapper.Api/Endpoints/Dtos.cs).
+
+export type Mode = 'agriculture' | 'industry' | 'weather'
+export type Role = 'Admin' | 'User'
+
+export interface User {
+  id: string
+  email: string
+  displayName: string
+  role: Role
+  createdAt: string
+}
+
+export interface LoginResponse {
+  token: string
+  expiresAt: string
+  user: User
+}
+
+export interface SensorInfo {
+  key: string
+  label: string
+  unit: string
+  min: number
+  max: number
+}
+
+export interface ModeInfo {
+  key: Mode
+  label: string
+  sensors: SensorInfo[]
+}
+
+export interface LatestReading {
+  deviceId: string
+  mode: Mode
+  sensor: string
+  value: number
+  time: string
+}
+
+export interface Device {
+  id: string
+  name: string
+  mode: Mode
+  location: string | null
+  latitude: number | null
+  longitude: number | null
+  description: string | null
+  createdAt: string
+  lastSeen: string | null
+  latest: LatestReading[]
+  activeAlerts: number
+}
+
+export interface DeviceRequest {
+  id: string
+  name: string
+  mode: Mode
+  location: string | null
+  latitude: number | null
+  longitude: number | null
+  description: string | null
+}
+
+export interface SeenDevice {
+  deviceId: string
+  mode: Mode
+  lastSeen: string
+}
+
+export interface SeriesPoint {
+  time: string
+  avg: number
+  min: number
+  max: number
+}
+
+export interface ReadingsResult {
+  from: string
+  to: string
+  bucketSeconds: number
+  series: { sensor: string; points: SeriesPoint[] }[]
+}
+
+export interface Threshold {
+  sensor: string
+  min: number | null
+  max: number | null
+  enabled: boolean
+}
+
+export type AlertStatus = 'open' | 'acknowledged' | 'resolved'
+
+export interface Alert {
+  id: string
+  deviceId: string
+  sensor: string
+  source: 'threshold' | 'ai'
+  status: AlertStatus
+  message: string
+  kind: 'above' | 'below' | null
+  limit: number | null
+  peakValue: number
+  lastValue: number
+  startedAt: string
+  lastSeenAt: string
+  resolvedAt: string | null
+  acknowledgedAt: string | null
+}
+
+/** A validated device message pushed live by the API (SignalR "reading"). */
+export interface LiveReading {
+  messageId: string
+  deviceId: string
+  mode: Mode
+  timestamp: string
+  readings: Record<string, number>
+}
