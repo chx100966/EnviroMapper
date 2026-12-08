@@ -64,8 +64,6 @@ jobs:
           overwrite: true
 
   frontend:
-    # Off until the module has code again (frontend/ is empty); the report shows it as skipped
-    if: false
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -75,12 +73,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
       - name: Install dependencies
         id: install
         run: |
           mkdir -p "$REPORT_DIR"
-          npm install 2>&1 | tee "$REPORT_DIR/npm-install.log"
+          npm ci 2>&1 | tee "$REPORT_DIR/npm-install.log"
       - name: Lint
         id: lint
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}

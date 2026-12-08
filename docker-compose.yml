@@ -6,6 +6,7 @@
 #   db, broker     database and message broker
 #   ingest         broker queue -> validation -> TimescaleDB (backend/Dockerfile.ingest)
 #   api            REST API + live feed under /api, http://localhost:8081 (backend/Dockerfile)
+#   frontend       web app, http://localhost:3000 (frontend/Dockerfile)
 # Optional:
 #   docker compose --profile simulator up -d   three simulated devices sending telemetry
 #   docker compose --profile tools up -d       Adminer (DB browser)
@@ -98,6 +99,17 @@ services:
         condition: service_healthy
       broker:
         condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    image: enviromapper/frontend:local
+    restart: unless-stopped
+    environment:
+      API_UPSTREAM: http://api:8081
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-3000}:8080"
+    depends_on:
+      - api
 
   simulator:
     # One simulated device per mode, publishing over MQTT like real devices: docker compose --profile simulator up -d
