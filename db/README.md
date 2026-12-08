@@ -53,9 +53,10 @@ The port is bound to `127.0.0.1` only, so nobody else on your network can reach 
 [init/01-init.sh](init/01-init.sh) only creates the databases, the owner roles and the TimescaleDB
 extension. The image runs it **once**, when the `pgdata` volume is empty, so tables never go there:
 
-- `enviromapper_app` — EF Core migrations in the backend.
+- `enviromapper_app` — EF Core migrations in the backend, applied by the API when it starts.
 - `enviromapper_telemetry` — plain SQL files in [telemetry/migrations/](telemetry/migrations/)
-  (hypertables and other TimescaleDB features are not something EF Core can express).
+  (hypertables and other TimescaleDB features are not something EF Core can express), applied by the
+  ingest service when it starts.
 
 ## Reset
 
