@@ -12,6 +12,7 @@ resource "random_password" "service" {
     "broker-services",
     "broker-device",
     "api-jwt",
+    "api-admin",
   ])
 
   length = each.key == "api-jwt" ? 64 : 32
@@ -31,6 +32,8 @@ locals {
     "broker/services-password" = local.password["broker-services"]
     "broker/device-password"   = local.password["broker-device"]
     "api/jwt-signing-key"      = local.password["api-jwt"]
+    # First administrator of the web app (Seed__AdminPassword); only used while there are no users.
+    "api/admin-password" = local.password["api-admin"]
 
     # Ready-made connection settings, so no service has to assemble them (host networking: all local).
     "connections/app-db"           = "Host=127.0.0.1;Port=5432;Database=enviromapper_app;Username=enviromapper_app;Password=${local.password["db-app"]}"

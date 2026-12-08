@@ -1,0 +1,10 @@
+# IoT device simulator for the local environment (docker compose --profile simulator up -d).
+# Not deployed to AWS: the ai ECS service is the analytics module, which gets its own image.
+FROM python:3.13-slim
+WORKDIR /app
+COPY requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
+COPY simulators/ simulators/
+USER nobody
+# Connection settings come from the environment (MQTT_HOST, MQTT_PASSWORD, ...), see ai/.env.example.
+ENTRYPOINT ["python", "-m", "simulators.run_simulator"]

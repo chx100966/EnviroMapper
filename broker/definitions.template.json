@@ -29,6 +29,15 @@
   ],
   "exchanges": [
     {
+      "name": "telemetry.validated",
+      "vhost": "/",
+      "type": "topic",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    },
+    {
       "name": "dead-letter",
       "vhost": "/",
       "type": "fanout",

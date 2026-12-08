@@ -1,0 +1,21 @@
+# EnviroMapper telemetry ingest. Build context: the repository root, because the telemetry schema
+# (schemas/telemetry) and the telemetry migrations (db/telemetry/migrations) are built into it:
+#   docker build -f backend/Dockerfile.ingest -t enviromapper/ingest .
+# Configuration: TELEMETRY_DB_URL (postgresql://), BROKER_URL (amqp://). Listens on nothing.
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+COPY backend/src/EnviroMapper.Contracts/EnviroMapper.Contracts.csproj backend/src/EnviroMapper.Contracts/
+COPY backend/src/EnviroMapper.Ingest/EnviroMapper.Ingest.csproj backend/src/EnviroMapper.Ingest/
+RUN dotnet restore backend/src/EnviroMapper.Ingest/EnviroMapper.Ingest.csproj
+COPY schemas/telemetry/v1.schema.json schemas/telemetry/
+COPY db/telemetry/migrations/ db/telemetry/migrations/
+COPY backend/src/EnviroMapper.Contracts/ backend/src/EnviroMapper.Contracts/
+COPY backend/src/EnviroMapper.Ingest/ backend/src/EnviroMapper.Ingest/
+ARG VERSION=0.0.0
+RUN dotnet publish backend/src/EnviroMapper.Ingest/EnviroMapper.Ingest.csproj -c Release -o /app --no-restore -p:Version=$VERSION
+
+FROM mcr.microsoft.com/dotnet/runtime:10.0
+WORKDIR /app
+COPY --from=build /app ./
+USER $APP_UID
+ENTRYPOINT ["dotnet", "EnviroMapper.Ingest.dll"]

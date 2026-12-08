@@ -76,6 +76,12 @@ variable "running_services" {
   }
 }
 
+variable "admin_email" {
+  description = "Sign-in e-mail of the web app's first administrator, created when the API starts with no users. Its password is generated into SSM (api/admin-password, README.md)."
+  type        = string
+  default     = "admin@enviromapper.local"
+}
+
 variable "image_tag" {
   description = "Image tag every service runs. CI pushes a new image under this tag and forces a new deployment (README.md)."
   type        = string
