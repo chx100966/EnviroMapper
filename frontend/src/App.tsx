@@ -10,8 +10,9 @@ import { AlertsPage } from './pages/AlertsPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { LoginPage } from './pages/LoginPage'
 
-// The device page carries the charting library: loaded only when opened.
+// The chart pages carry the charting library: loaded only when opened.
 const DevicePage = lazy(() => import('./pages/DevicePage').then((m) => ({ default: m.DevicePage })))
+const ExplorePage = lazy(() => import('./pages/ExplorePage').then((m) => ({ default: m.ExplorePage })))
 
 function SignedIn() {
   const { user, loading } = useAuth()
@@ -40,6 +41,14 @@ export default function App() {
           element={
             <Suspense fallback={<p className="muted">Wczytywanie…</p>}>
               <DevicePage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="explore"
+          element={
+            <Suspense fallback={<p className="muted">Wczytywanie…</p>}>
+              <ExplorePage />
             </Suspense>
           }
         />

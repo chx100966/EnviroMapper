@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
+    "test": "node --test \"src/**/*.test.ts\"",
     "format": "prettier --write src",
     "format:check": "prettier --check src"
   },

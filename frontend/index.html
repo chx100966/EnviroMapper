@@ -5,6 +5,13 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>EnviroMapper</title>
+    <script>
+      // Apply the saved theme before the first paint (useTheme keeps it in sync afterwards).
+      try {
+        const theme = localStorage.getItem('enviromapper.theme')
+        if (theme === 'light' || theme === 'dark') document.documentElement.setAttribute('data-theme', theme)
+      } catch {}
+    </script>
   </head>
   <body>
     <div id="root"></div>
