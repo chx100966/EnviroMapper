@@ -2,30 +2,37 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../api/client'
-import type { Device, ReadingsResult, SensorInfo, Threshold } from '../api/types'
+import type { Device, SensorInfo, Threshold } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
+import { ChartPanel } from '../components/ChartPanel'
 import { ErrorBox } from '../components/Field'
-import { SensorChart } from '../components/SensorChart'
+import { Icon } from '../components/Icon'
 import { AlertStatusBadge, ModeBadge, OnlineBadge } from '../components/Status'
+import { TimeRangePicker } from '../components/TimeRangePicker'
 import { useLive } from '../live/LiveTelemetry'
 import { formatAgo, formatDateTime, formatValue, isOnline, modeLabel } from '../lib/format'
-import { useAlerts, useModes } from '../lib/queries'
-
-const ranges = [
-  { key: '1h', label: '1 h', ms: 3600_000 },
-  { key: '6h', label: '6 h', ms: 6 * 3600_000 },
-  { key: '24h', label: '24 h', ms: 24 * 3600_000 },
-  { key: '7d', label: '7 dni', ms: 7 * 24 * 3600_000 },
-  { key: '30d', label: '30 dni', ms: 30 * 24 * 3600_000 },
-]
+import { useStoredState, useTimeRange } from '../lib/hooks'
+import { readingsQuery, useAlerts, useModes } from '../lib/queries'
+import { absolute, isRelative, resolveRange } from '../lib/timeRange'
 
 export function DevicePage() {
   const { id = '' } = useParams()
+  // Keyed by id: another device remounts the view, so its remembered settings load.
+  return <DeviceView key={id} id={id} />
+}
+
+function DeviceView({ id }: { id: string }) {
   const { user } = useAuth()
   const queryClient = useQueryClient()
   const { subscribe } = useLive()
   const { data: modes } = useModes()
-  const [range, setRange] = useState(ranges[0])
+  const time = useTimeRange('now-1h')
+  const { range, setRange } = time
+  // Hidden sensor panels, remembered per device.
+  const [hiddenPanels, setHiddenPanels] = useStoredState<Record<string, boolean>>(
+    `enviromapper.device.${id}.hidden`,
+    {},
+  )
 
   const device = useQuery({
     queryKey: ['devices', id],
@@ -35,38 +42,37 @@ export function DevicePage() {
     queryKey: ['thresholds', id],
     queryFn: () => api<Threshold[]>(`/devices/${encodeURIComponent(id)}/thresholds`),
   })
-  const readings = useQuery({
-    queryKey: ['readings', id, range.key],
-    queryFn: () => {
-      const to = new Date()
-      const from = new Date(to.getTime() - range.ms)
-      const query = new URLSearchParams({ from: from.toISOString(), to: to.toISOString() })
-      return api<ReadingsResult>(`/devices/${encodeURIComponent(id)}/readings?${query}`)
-    },
-    refetchInterval: range.ms <= 6 * 3600_000 ? false : 5 * 60_000,
-  })
+  const readings = useQuery(readingsQuery(id, range, time.refetchInterval))
   const alerts = useAlerts('all', id)
 
-  // Live: refresh the short ranges when a new reading of this device arrives (cheap: <= 500 points).
+  // Live: a following window of up to 6 h refetches on each reading of this device (<= 500 points).
+  const span = resolveRange(range)
+  const followsLive = isRelative(range) && span !== null && span.to - span.from <= 6 * 3600_000
   useEffect(
     () =>
       subscribe((reading) => {
         if (reading.deviceId !== id) return
         queryClient.invalidateQueries({ queryKey: ['devices', id] })
-        if (range.ms <= 6 * 3600_000) queryClient.invalidateQueries({ queryKey: ['readings', id, range.key] })
+        if (followsLive) queryClient.invalidateQueries({ queryKey: ['readings', id, range.from, range.to] })
       }),
-    [subscribe, queryClient, id, range],
+    [subscribe, queryClient, id, range.from, range.to, followsLive],
   )
 
   if (device.error) return <ErrorBox error={device.error} />
   if (!device.data) return <p className="muted">Wczytywanie…</p>
   const d = device.data
   const sensors = modes?.find((m) => m.key === d.mode)?.sensors ?? []
+  const visible = sensors.filter((s) => !hiddenPanels[s.key])
+  const explore = new URLSearchParams({
+    from: range.from,
+    to: range.to,
+    s: visible.map((s) => `${encodeURIComponent(d.id)}|${encodeURIComponent(s.key)}`).join(','),
+  })
 
   return (
     <>
       <p className="crumbs">
-        <Link to="/">Urządzenia</Link> / {d.name}
+        <Link to="/">Przegląd</Link> / {d.name}
       </p>
       <div className="page-head">
         <div>
@@ -74,39 +80,65 @@ export function DevicePage() {
           <p className="muted">
             <code>{d.id}</code> · {d.location ?? 'bez lokalizacji'} · ostatni odczyt {formatAgo(d.lastSeen)}
           </p>
+          {d.description && <p className="page-desc">{d.description}</p>}
         </div>
         <div className="row">
           <ModeBadge label={modeLabel(modes, d.mode)} />
           <OnlineBadge online={isOnline(d.lastSeen)} />
+          {d.activeAlerts > 0 && (
+            <span className="badge badge-critical">
+              <span aria-hidden>▲</span> {d.activeAlerts} aktywne
+            </span>
+          )}
         </div>
       </div>
-      {d.description && <p>{d.description}</p>}
 
-      <div className="toolbar">
-        <div className="segmented" role="group" aria-label="Zakres czasu">
-          {ranges.map((r) => (
-            <button key={r.key} className={r.key === range.key ? 'active' : ''} onClick={() => setRange(r)}>
-              {r.label}
+      <div className="toolbar toolbar-sticky">
+        <TimeRangePicker {...time} />
+        <div className="chips" role="group" aria-label="Widoczne czujniki">
+          {sensors.map((s) => (
+            <button
+              key={s.key}
+              className={`chip ${hiddenPanels[s.key] ? '' : 'active'}`}
+              aria-pressed={!hiddenPanels[s.key]}
+              onClick={() => setHiddenPanels({ ...hiddenPanels, [s.key]: !hiddenPanels[s.key] })}
+            >
+              {s.label}
             </button>
           ))}
         </div>
-        {readings.isFetching && <span className="muted">odświeżanie…</span>}
+        <Link className="btn btn-ghost toolbar-end" to={`/explore?${explore}`}>
+          <Icon name="explore" /> Porównaj w eksploratorze
+        </Link>
       </div>
 
       <ErrorBox error={readings.error} />
       {readings.data ? (
-        <div className="charts">
-          {sensors.map((s) => (
-            <SensorChart
+        <div className="panels">
+          {visible.map((s) => (
+            <ChartPanel
               key={s.key}
-              sensor={s}
-              points={readings.data.series.find((x) => x.sensor === s.key)?.points ?? []}
+              title={s.label}
+              unit={s.unit}
+              series={[
+                {
+                  key: s.key,
+                  label: s.label,
+                  color: 'var(--series-1)',
+                  points: readings.data.series.find((x) => x.sensor === s.key)?.points ?? [],
+                },
+              ]}
               threshold={thresholds.data?.find((t) => t.sensor === s.key)}
               from={new Date(readings.data.from).getTime()}
               to={new Date(readings.data.to).getTime()}
               bucketSeconds={readings.data.bucketSeconds}
+              storageKey={`enviromapper.panel.${d.mode}.${s.key}`}
+              onZoom={(from, to) => setRange(absolute({ from, to }))}
+              syncId={`device-${d.id}`}
+              fetching={readings.isFetching}
             />
           ))}
+          {visible.length === 0 && <p className="card empty">Wszystkie czujniki są ukryte — włącz je powyżej.</p>}
         </div>
       ) : (
         !readings.error && <p className="muted">Wczytywanie odczytów…</p>
@@ -120,7 +152,10 @@ export function DevicePage() {
           editable={user?.role === 'Admin'}
         />
         <section className="card">
-          <h2>Alerty urządzenia</h2>
+          <div className="card-head">
+            <h2>Alerty urządzenia</h2>
+            <Link to={`/alerts?device=${encodeURIComponent(d.id)}&status=all`}>Wszystkie →</Link>
+          </div>
           {alerts.data?.length === 0 && <p className="muted">Brak alertów.</p>}
           <ul className="list">
             {alerts.data?.slice(0, 10).map((a) => (
@@ -130,7 +165,6 @@ export function DevicePage() {
               </li>
             ))}
           </ul>
-          <Link to="/alerts">Wszystkie alerty →</Link>
         </section>
       </div>
     </>
