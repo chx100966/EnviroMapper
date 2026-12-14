@@ -28,8 +28,8 @@ jobs:
         shell: bash
         working-directory: backend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.x'
       - name: Build
@@ -55,7 +55,7 @@ jobs:
           python3 "$CI_REPORT" collect backend
           --outcome build=${{ steps.build.outcome }}
           --outcome test=${{ steps.test.outcome }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: ci-report-backend
@@ -70,8 +70,8 @@ jobs:
         shell: bash
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
       - name: Install dependencies
@@ -101,7 +101,7 @@ jobs:
           --outcome install=${{ steps.install.outcome }}
           --outcome lint=${{ steps.lint.outcome }}
           --outcome build=${{ steps.build.outcome }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: ci-report-frontend
@@ -116,8 +116,8 @@ jobs:
         shell: bash
         working-directory: ai
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
       # Simulator dependencies + lint/test tools (requirements-dev.txt includes requirements.txt)
@@ -146,7 +146,7 @@ jobs:
           --outcome install=${{ steps.install.outcome }}
           --outcome lint=${{ steps.lint.outcome }}
           --outcome test=${{ steps.test.outcome }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: ci-report-ai
@@ -161,7 +161,7 @@ jobs:
         shell: bash
         working-directory: infra/terraform
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: opentofu/setup-opentofu@v2
         with:
           tofu_version: '1.13.2'
@@ -202,7 +202,7 @@ jobs:
           --outcome init=${{ steps.init.outcome }}
           --outcome validate=${{ steps.validate.outcome }}
           --outcome test=${{ steps.test.outcome }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: ci-report-infra
@@ -219,10 +219,10 @@ jobs:
       contents: read
       pull-requests: write # the report comment
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           sparse-checkout: .github/scripts
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         # A job that failed before its Report step uploads nothing — the report still shows it as failed
         continue-on-error: true
         with:
