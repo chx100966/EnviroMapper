@@ -1,6 +1,7 @@
 using System.Text.Json;
 using EnviroMapper.Api.Alerts;
 using EnviroMapper.Api.Endpoints;
+using EnviroMapper.Api.Notifications;
 using EnviroMapper.Contracts;
 using Microsoft.AspNetCore.SignalR;
 using RabbitMQ.Client;
@@ -18,6 +19,7 @@ public sealed class LiveTelemetryListener(
     IConfiguration configuration,
     IServiceScopeFactory scopes,
     IHubContext<TelemetryHub> hub,
+    AlertNotifier notifier,
     ILogger<LiveTelemetryListener> logger) : BackgroundService
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -63,6 +65,7 @@ public sealed class LiveTelemetryListener(
                     if (change.Opened)
                     {
                         logger.LogInformation("Alert opened: {Device} {Message}", change.Alert.DeviceId, change.Alert.Message);
+                        notifier.Enqueue(change.Alert);
                     }
                     await hub.Clients.All.SendAsync("alert", AlertDto.From(change.Alert), cancellationToken);
                 }

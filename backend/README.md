@@ -49,6 +49,7 @@ The OpenAPI document is at `/api/openapi/v1.json` in the Development environment
 |---|---|---|
 | `POST /api/auth/login` | anyone | `{email, password}` → `{token, expiresAt, user}` |
 | `GET /api/auth/me`, `POST /api/auth/password` | signed in | current user, change own password |
+| `PUT /api/auth/notifications` | signed in | `{notifyByEmail}`: own alert e-mails on/off |
 | `GET/POST /api/users`, `DELETE /api/users/{id}` | admin | user accounts (roles `Admin`, `User`) |
 | `GET /api/meta/modes` | signed in | modes, sensors, units and ranges |
 | `GET /api/devices`, `GET /api/devices/{id}` | signed in | registered devices with latest readings and active alert count |
@@ -66,6 +67,21 @@ A threshold alert opens on the first reading outside a sensor's threshold, follo
 readings stay outside (last and most extreme value), and resolves on the first reading back inside.
 Acknowledging only records that someone saw it. `source` is `threshold` today; the AI anomaly detection
 will add `ai` alerts to the same table, so both can be compared (the thesis hypothesis).
+
+## Notifications
+
+When an alert opens, every user with `notifyByEmail` (on by default) gets an e-mail with the device,
+sensor, description, start time and a link to the device page. Sending runs in the background, so
+the mail server never slows down alerting. It is off until `Notifications__Smtp__Host` and
+`Notifications__Smtp__From` are set (`SMTP_*` in `.env` for docker compose):
+
+| Setting | |
+|---|---|
+| `Notifications__Smtp__Host`, `__Port` (587), `__Username`, `__Password`, `__From`, `__EnableSsl` (true) | any SMTP server with STARTTLS |
+| `Notifications__AppUrl` | address of the web app, for the link |
+
+Resend works through its SMTP interface: host `smtp.resend.com`, port 587, user `resend`, the API key
+as password, `From` on a domain verified in Resend.
 
 ## Development
 
