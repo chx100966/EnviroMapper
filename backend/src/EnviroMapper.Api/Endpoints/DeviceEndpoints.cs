@@ -85,11 +85,7 @@ public static partial class DeviceEndpoints
             return Results.NoContent();
         }).RequireAuthorization(Policies.Admin);
 
-        devices.MapDelete("/{id}", async (string id, AppDbContext db) =>
-        {
-            var deleted = await db.Devices.Where(d => d.Id == id).ExecuteDeleteAsync();
-            return deleted > 0 ? Results.NoContent() : Results.NotFound();
-        }).RequireAuthorization(Policies.Admin);
+        devices.MapDelete("/{id}", DeleteAsync).RequireAuthorization(Policies.Admin);
 
         devices.MapGet("/{id}/readings", async (string id, DateTimeOffset? from, DateTimeOffset? to, string? sensor, TelemetryQueries telemetry) =>
         {
@@ -167,6 +163,27 @@ public static partial class DeviceEndpoints
 
             return Results.Ok(replacement.OrderBy(t => t.Sensor).Select(ThresholdDto.From));
         }).RequireAuthorization(Policies.Admin);
+    }
+
+    /// <summary>
+    /// Deletes a device with its thresholds. Its active alerts are resolved: with the device gone
+    /// nothing would ever resolve them, and they would come back as active if it is registered again.
+    /// The alerts themselves stay, as history.
+    /// </summary>
+    public static async Task<IResult> DeleteAsync(string id, AppDbContext db, TimeProvider time)
+    {
+        var now = time.GetUtcNow();
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        var deleted = await db.Devices.Where(d => d.Id == id).ExecuteDeleteAsync();
+        if (deleted == 0)
+        {
+            return Results.NotFound();
+        }
+        await db.Alerts
+            .Where(a => a.DeviceId == id && a.Status != AlertStatus.Resolved)
+            .ExecuteUpdateAsync(s => s.SetProperty(a => a.Status, AlertStatus.Resolved).SetProperty(a => a.ResolvedAt, now));
+        await transaction.CommitAsync();
+        return Results.NoContent();
     }
 
     private static Dictionary<string, string[]> Validate(DeviceRequest request, bool isNew)
