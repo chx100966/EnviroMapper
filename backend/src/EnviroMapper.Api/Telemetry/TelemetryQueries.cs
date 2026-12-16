@@ -11,6 +11,8 @@ public sealed record SeriesPoint(DateTimeOffset Time, double Avg, double Min, do
 
 public sealed record SensorSeries(string Sensor, IReadOnlyList<SeriesPoint> Points);
 
+public sealed record SensorStats(string DeviceId, string Sensor, long Count, double Avg, double Min, double Max);
+
 public sealed record ReadingsResult(DateTimeOffset From, DateTimeOffset To, int BucketSeconds, IReadOnlyList<SensorSeries> Series);
 
 /// <summary>Read-only queries on enviromapper_telemetry (readings hypertable, db/telemetry/migrations).</summary>
@@ -87,6 +89,22 @@ public sealed class TelemetryQueries(TelemetryDataSource source)
             .Select(g => new SensorSeries(g.Key, g.Select(r => new SeriesPoint(ToUtc(r.bucket), r.avg, r.min, r.max)).ToList()))
             .ToList();
         return new ReadingsResult(from, to, bucket, series);
+    }
+
+    /// <summary>Count, mean, min and max of every sensor of every device of one mode within the range.</summary>
+    public async Task<IReadOnlyList<SensorStats>> StatsAsync(string mode, DateTimeOffset from, DateTimeOffset to)
+    {
+        await using var connection = await source.DataSource.OpenConnectionAsync();
+        var rows = await connection.QueryAsync<SensorStats>(
+            """
+            SELECT device_id AS DeviceId, sensor AS Sensor, count(*) AS Count,
+                   avg(value) AS Avg, min(value) AS Min, max(value) AS Max
+            FROM readings
+            WHERE mode = @Mode AND time >= @From AND time < @To
+            GROUP BY device_id, sensor
+            """,
+            new { Mode = mode, From = from.UtcDateTime, To = to.UtcDateTime });
+        return rows.ToList();
     }
 
     public async Task<bool> PingAsync(CancellationToken cancellationToken)
