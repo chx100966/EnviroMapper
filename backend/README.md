@@ -58,6 +58,7 @@ The OpenAPI document is at `/api/openapi/v1.json` in the Development environment
 | `GET /api/devices/discovered` | admin | devices sending telemetry that are not registered |
 | `POST/PUT/DELETE /api/devices/{id}` | admin | device registry |
 | `GET /api/devices/{id}/readings?from&to&sensor` | signed in | time series, averaged into buckets (≤ 500 points) |
+| `GET /api/devices/{id}/ai?from&to&sensor` | signed in | AI results: `anomalies` (readings a model flagged, ≤ 1000 newest) and `predictions` per sensor and model (forecasts for the range, bucketed like readings) |
 | `GET/PUT /api/devices/{id}/thresholds` | signed in / admin | alarm thresholds (PUT replaces the list) |
 | `GET /api/alerts?status&deviceId`, `POST /api/alerts/{id}/acknowledge` | signed in | alerts: `active` (default), `open`, `acknowledged`, `resolved`, `all` |
 | `GET /api/health` | anyone | both databases reachable |
