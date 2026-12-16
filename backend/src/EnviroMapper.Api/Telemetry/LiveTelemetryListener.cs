@@ -10,10 +10,11 @@ using RabbitMQ.Client.Events;
 namespace EnviroMapper.Api.Telemetry;
 
 /// <summary>
-/// Subscribes to the validated readings the ingest service publishes (telemetry.validated), checks
-/// them against the alarm thresholds and pushes readings and alert changes to the web app.
-/// Uses its own exclusive, auto-deleted queue: readings that arrive while the API is down are in the
-/// database anyway, only the live push and threshold checks for that time are skipped.
+/// Subscribes to what the ingest service publishes after validating and storing it: readings
+/// (telemetry.validated), checked against the alarm thresholds and pushed to the web app, and AI
+/// results (ai.validated), turned into AI alerts. Alerts that open are e-mailed (AlertNotifier).
+/// Uses its own exclusive, auto-deleted queues: what arrives while the API is down is in the
+/// database anyway, only the live push and alert checks for that time are skipped.
 /// </summary>
 public sealed class LiveTelemetryListener(
     IConfiguration configuration,
@@ -29,54 +30,66 @@ public sealed class LiveTelemetryListener(
         var url = configuration["Broker:Url"];
         if (string.IsNullOrWhiteSpace(url))
         {
-            logger.LogWarning("Broker:Url is not set: no live readings and no threshold alerts");
+            logger.LogWarning("Broker:Url is not set: no live readings and no alerts");
             return;
         }
 
         await using var connection = await BrokerConnector.ConnectAsync(url, "api", logger, stoppingToken);
         await using var channel = await connection.CreateChannelAsync(cancellationToken: stoppingToken);
         await BrokerConnector.DeclareValidatedTelemetryExchangeAsync(channel, stoppingToken);
-        var queue = await channel.QueueDeclareAsync(
-            "", durable: false, exclusive: true, autoDelete: true, cancellationToken: stoppingToken);
-        await channel.QueueBindAsync(queue.QueueName, Messaging.ValidatedTelemetryExchange, "#", cancellationToken: stoppingToken);
+        await BrokerConnector.DeclareAiResultExchangesAsync(channel, stoppingToken);
         await channel.BasicQosAsync(0, 20, false, stoppingToken);
 
-        var consumer = new AsyncEventingBasicConsumer(channel);
-        consumer.ReceivedAsync += (_, delivery) => HandleAsync(channel, delivery, stoppingToken);
-        await channel.BasicConsumeAsync(queue.QueueName, autoAck: false, consumer, stoppingToken);
-        logger.LogInformation("Listening to {Exchange}", Messaging.ValidatedTelemetryExchange);
+        await ListenAsync<ValidatedTelemetry>(channel, Messaging.ValidatedTelemetryExchange, async (message, scope, ct) =>
+        {
+            await hub.Clients.All.SendAsync("reading", message, ct);
+            return await scope.ServiceProvider.GetRequiredService<ThresholdEvaluator>().EvaluateAsync(message, ct);
+        }, stoppingToken);
+        await ListenAsync<ValidatedAiResult>(channel, Messaging.ValidatedAiResultsExchange, (result, scope, ct) =>
+            scope.ServiceProvider.GetRequiredService<AnomalyEvaluator>().EvaluateAsync(result, ct), stoppingToken);
 
         await Task.Delay(Timeout.Infinite, stoppingToken).ContinueWith(_ => { }, TaskScheduler.Default);
     }
 
-    private async Task HandleAsync(IChannel channel, BasicDeliverEventArgs delivery, CancellationToken cancellationToken)
+    private async Task ListenAsync<T>(
+        IChannel channel,
+        string exchange,
+        Func<T, AsyncServiceScope, CancellationToken, Task<IReadOnlyList<ThresholdEvaluator.Change>>> evaluate,
+        CancellationToken stoppingToken)
     {
-        try
-        {
-            var message = JsonSerializer.Deserialize<ValidatedTelemetry>(delivery.Body.Span, Json);
-            if (message is not null)
-            {
-                await hub.Clients.All.SendAsync("reading", message, cancellationToken);
+        var queue = await channel.QueueDeclareAsync(
+            "", durable: false, exclusive: true, autoDelete: true, cancellationToken: stoppingToken);
+        await channel.QueueBindAsync(queue.QueueName, exchange, "#", cancellationToken: stoppingToken);
 
-                await using var scope = scopes.CreateAsyncScope();
-                var evaluator = scope.ServiceProvider.GetRequiredService<ThresholdEvaluator>();
-                foreach (var change in await evaluator.EvaluateAsync(message, cancellationToken))
+        var consumer = new AsyncEventingBasicConsumer(channel);
+        consumer.ReceivedAsync += async (_, delivery) =>
+        {
+            try
+            {
+                var message = JsonSerializer.Deserialize<T>(delivery.Body.Span, Json);
+                if (message is not null)
                 {
-                    if (change.Opened)
+                    await using var scope = scopes.CreateAsyncScope();
+                    foreach (var change in await evaluate(message, scope, stoppingToken))
                     {
-                        logger.LogInformation("Alert opened: {Device} {Message}", change.Alert.DeviceId, change.Alert.Message);
-                        notifier.Enqueue(change.Alert);
+                        if (change.Opened)
+                        {
+                            logger.LogInformation("Alert opened: {Device} {Message}", change.Alert.DeviceId, change.Alert.Message);
+                            notifier.Enqueue(change.Alert);
+                        }
+                        await hub.Clients.All.SendAsync("alert", AlertDto.From(change.Alert), stoppingToken);
                     }
-                    await hub.Clients.All.SendAsync("alert", AlertDto.From(change.Alert), cancellationToken);
                 }
             }
-        }
-        catch (Exception e) when (e is not OperationCanceledException)
-        {
-            logger.LogError(e, "Could not process a validated reading");
-        }
-        // Acknowledged either way: a reading that fails here is still stored, and retrying it would
-        // only repeat the failure.
-        await channel.BasicAckAsync(delivery.DeliveryTag, multiple: false, cancellationToken);
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                logger.LogError(e, "Could not process a message from {Exchange}", exchange);
+            }
+            // Acknowledged either way: the message is already stored, and retrying it would only
+            // repeat the failure.
+            await channel.BasicAckAsync(delivery.DeliveryTag, multiple: false, stoppingToken);
+        };
+        await channel.BasicConsumeAsync(queue.QueueName, autoAck: false, consumer, stoppingToken);
+        logger.LogInformation("Listening to {Exchange}", exchange);
     }
 }
