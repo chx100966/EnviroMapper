@@ -38,6 +38,24 @@
       "arguments": {}
     },
     {
+      "name": "ai.results",
+      "vhost": "/",
+      "type": "topic",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    },
+    {
+      "name": "ai.validated",
+      "vhost": "/",
+      "type": "topic",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    },
+    {
       "name": "dead-letter",
       "vhost": "/",
       "type": "fanout",
@@ -50,6 +68,13 @@
   "queues": [
     {
       "name": "ingest.telemetry",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": { "x-queue-type": "classic", "x-dead-letter-exchange": "dead-letter" }
+    },
+    {
+      "name": "ingest.ai-results",
       "vhost": "/",
       "durable": true,
       "auto_delete": false,
@@ -70,6 +95,14 @@
       "destination": "ingest.telemetry",
       "destination_type": "queue",
       "routing_key": "enviromapper.telemetry.#",
+      "arguments": {}
+    },
+    {
+      "source": "ai.results",
+      "vhost": "/",
+      "destination": "ingest.ai-results",
+      "destination_type": "queue",
+      "routing_key": "#",
       "arguments": {}
     },
     {

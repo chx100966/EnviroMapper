@@ -6,10 +6,39 @@ using Json.Schema;
 
 namespace EnviroMapper.Ingest;
 
-public sealed record ValidationOutcome(ValidatedTelemetry? Message, string? Error)
+public sealed record ValidationOutcome<T>(T? Message, string? Error) where T : class
 {
     public bool IsValid => Message is not null;
-    public static ValidationOutcome Invalid(string error) => new(null, error);
+    public static ValidationOutcome<T> Invalid(string error) => new(null, error);
+}
+
+/// <summary>JSON schemas built into the assembly (see the .csproj) and their error messages.</summary>
+public static class EmbeddedSchemas
+{
+    public static readonly EvaluationOptions Options = new()
+    {
+        OutputFormat = OutputFormat.List,
+        RequireFormatValidation = true,
+    };
+
+    public static JsonSchema Load(string resourceName)
+    {
+        using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(resourceName)
+            ?? throw new InvalidOperationException($"{resourceName} is not embedded in the assembly");
+        using var reader = new StreamReader(stream);
+        return JsonSchema.FromText(reader.ReadToEnd());
+    }
+
+    public static string DescribeErrors(EvaluationResults result)
+    {
+        var errors = (result.Details ?? [])
+            .Where(d => d.Errors is { Count: > 0 })
+            .SelectMany(d => d.Errors!.Select(e => $"{d.InstanceLocation}: {e.Value}"))
+            .Distinct()
+            .Take(5)
+            .ToList();
+        return errors.Count > 0 ? string.Join("; ", errors) : "invalid";
+    }
 }
 
 /// <summary>
@@ -20,22 +49,9 @@ public sealed class TelemetryValidator
 {
     private const string TopicPrefix = "enviromapper.telemetry.";
 
-    private readonly JsonSchema _schema;
-    private readonly EvaluationOptions _options = new()
-    {
-        OutputFormat = OutputFormat.List,
-        RequireFormatValidation = true,
-    };
+    private readonly JsonSchema _schema = EmbeddedSchemas.Load("telemetry.v1.schema.json");
 
-    public TelemetryValidator()
-    {
-        using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("telemetry.v1.schema.json")
-            ?? throw new InvalidOperationException("telemetry.v1.schema.json is not embedded in the assembly");
-        using var reader = new StreamReader(stream);
-        _schema = JsonSchema.FromText(reader.ReadToEnd());
-    }
-
-    public ValidationOutcome Validate(ReadOnlySpan<byte> body, string routingKey)
+    public ValidationOutcome<ValidatedTelemetry> Validate(ReadOnlySpan<byte> body, string routingKey)
     {
         JsonDocument document;
         try
@@ -44,16 +60,16 @@ public sealed class TelemetryValidator
         }
         catch (JsonException e)
         {
-            return ValidationOutcome.Invalid($"not JSON: {e.Message}");
+            return ValidationOutcome<ValidatedTelemetry>.Invalid($"not JSON: {e.Message}");
         }
 
         using (document)
         {
             var root = document.RootElement;
-            var result = _schema.Evaluate(root, _options);
+            var result = _schema.Evaluate(root, EmbeddedSchemas.Options);
             if (!result.IsValid)
             {
-                return ValidationOutcome.Invalid("schema: " + DescribeErrors(result));
+                return ValidationOutcome<ValidatedTelemetry>.Invalid("schema: " + EmbeddedSchemas.DescribeErrors(result));
             }
 
             var deviceId = root.GetProperty("deviceId").GetString()!;
@@ -61,11 +77,11 @@ public sealed class TelemetryValidator
             var topic = ParseRoutingKey(routingKey);
             if (topic is null)
             {
-                return ValidationOutcome.Invalid($"unexpected routing key '{routingKey}'");
+                return ValidationOutcome<ValidatedTelemetry>.Invalid($"unexpected routing key '{routingKey}'");
             }
             if (topic.Value.Mode != mode || topic.Value.DeviceId != deviceId)
             {
-                return ValidationOutcome.Invalid(
+                return ValidationOutcome<ValidatedTelemetry>.Invalid(
                     $"topic {topic.Value.Mode}/{topic.Value.DeviceId} does not match the message ({mode}/{deviceId})");
             }
 
@@ -78,7 +94,7 @@ public sealed class TelemetryValidator
             var timestamp = DateTimeOffset.Parse(
                 root.GetProperty("timestamp").GetString()!, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal);
 
-            return new ValidationOutcome(
+            return new ValidationOutcome<ValidatedTelemetry>(
                 new ValidatedTelemetry(root.GetProperty("messageId").GetGuid(), deviceId, mode, timestamp, readings),
                 null);
         }
@@ -101,16 +117,5 @@ public sealed class TelemetryValidator
             return null;
         }
         return (rest[..dot], rest[(dot + 1)..].Replace('/', '.'));
-    }
-
-    private static string DescribeErrors(EvaluationResults result)
-    {
-        var errors = (result.Details ?? [])
-            .Where(d => d.Errors is { Count: > 0 })
-            .SelectMany(d => d.Errors!.Select(e => $"{d.InstanceLocation}: {e.Value}"))
-            .Distinct()
-            .Take(5)
-            .ToList();
-        return errors.Count > 0 ? string.Join("; ", errors) : "invalid";
     }
 }

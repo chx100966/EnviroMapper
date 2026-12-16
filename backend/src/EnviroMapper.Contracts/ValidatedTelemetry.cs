@@ -19,4 +19,16 @@ public static class Messaging
 
     /// <summary>Queue the broker fills with the raw device messages (broker/definitions.template.json).</summary>
     public const string IngestQueue = "ingest.telemetry";
+
+    /// <summary>Topic exchange the AI service publishes its results to; routing key <c>&lt;mode&gt;.&lt;deviceId&gt;</c>.</summary>
+    public const string AiResultsExchange = "ai.results";
+
+    /// <summary>Queue of <see cref="AiResultsExchange"/> the ingest service consumes.</summary>
+    public const string AiIngestQueue = "ingest.ai-results";
+
+    /// <summary>Topic exchange with the validated, stored AI results; routing key <c>&lt;mode&gt;.&lt;deviceId&gt;</c>.</summary>
+    public const string ValidatedAiResultsExchange = "ai.validated";
+
+    /// <summary>Exchange (and queue) of the messages the services reject (broker/definitions.template.json).</summary>
+    public const string DeadLetterExchange = "dead-letter";
 }
