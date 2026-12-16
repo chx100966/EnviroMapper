@@ -49,7 +49,11 @@ amq.topic ──enviromapper.telemetry.#──▶ ingest.telemetry  (queue, dura
 
 ingest service ──stored, valid messages──▶ telemetry.validated (topic exchange, key <mode>.<deviceId>)
                                               ├──▶ API (own exclusive queue): live feed + threshold alerts
-                                              └──▶ AI service (later): bind a durable queue of its own
+                                              └──▶ AI service: bind a durable queue of its own
+
+AI service ──results──▶ ai.results (topic exchange, key <mode>.<deviceId>)
+                              └──#──▶ ingest.ai-results (queue, durable, rejects to dead-letter) ──▶ ingest service
+ingest service ──stored, valid results──▶ ai.validated (topic exchange, key <mode>.<deviceId>) ──▶ API
 ```
 
 - `ingest.telemetry` collects every telemetry message even while the ingest service is down, so
@@ -60,6 +64,9 @@ ingest service ──stored, valid messages──▶ telemetry.validated (topic 
 - `telemetry.validated` carries only what passed validation and was stored (JSON of
   `ValidatedTelemetry` in `backend/src/EnviroMapper.Contracts`), so later consumers never see raw
   device input. A duplicate (same device, sensor and timestamp) is not published again.
+- AI results follow the same path: the AI service publishes [schemas/ai](../schemas/ai/README.md)
+  messages to `ai.results`; ingest validates and stores them (`ai_results` table) and republishes
+  them to `ai.validated` (JSON of `ValidatedAiResult`).
 - Routing keys keep the topic levels: `enviromapper.telemetry.weather.sim-weather-01`. Bind your own
   queue with `enviromapper.telemetry.weather.*` to get one mode only.
 

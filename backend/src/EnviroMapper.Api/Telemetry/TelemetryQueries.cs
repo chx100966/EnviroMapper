@@ -13,6 +13,15 @@ public sealed record SensorSeries(string Sensor, IReadOnlyList<SeriesPoint> Poin
 
 public sealed record SensorStats(string DeviceId, string Sensor, long Count, double Avg, double Min, double Max);
 
+public sealed record AnomalyPoint(DateTimeOffset Time, string Sensor, string Model, double Score);
+
+public sealed record PredictionPoint(DateTimeOffset Time, double Value);
+
+public sealed record PredictionSeries(string Sensor, string Model, IReadOnlyList<PredictionPoint> Points);
+
+public sealed record AiResultsResult(
+    DateTimeOffset From, DateTimeOffset To, int BucketSeconds, IReadOnlyList<AnomalyPoint> Anomalies, IReadOnlyList<PredictionSeries> Predictions);
+
 public sealed record ReadingsResult(DateTimeOffset From, DateTimeOffset To, int BucketSeconds, IReadOnlyList<SensorSeries> Series);
 
 /// <summary>Read-only queries on enviromapper_telemetry (readings hypertable, db/telemetry/migrations).</summary>
@@ -20,6 +29,9 @@ public sealed class TelemetryQueries(TelemetryDataSource source)
 {
     /// <summary>Most points one series returns; the bucket grows with the time range to stay under it.</summary>
     public const int MaxPoints = 500;
+
+    /// <summary>Most anomalies one request returns (the newest ones).</summary>
+    public const int MaxAnomalies = 1000;
 
     private static readonly int[] NiceBuckets = [15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400];
 
@@ -107,6 +119,53 @@ public sealed class TelemetryQueries(TelemetryDataSource source)
         return rows.ToList();
     }
 
+    /// <summary>
+    /// AI results of one device (ai_results, written by ingest): the readings a model flagged as
+    /// anomalous within the range, and forecasts whose target time is within it, averaged into
+    /// buckets like <see cref="SeriesAsync"/>.
+    /// </summary>
+    public async Task<AiResultsResult> AiResultsAsync(string deviceId, DateTimeOffset from, DateTimeOffset to, string? sensor)
+    {
+        var bucket = BucketSecondsFor(to - from);
+        var args = new { Bucket = (double)bucket, DeviceId = deviceId, From = from.UtcDateTime, To = to.UtcDateTime, Sensor = sensor, Limit = MaxAnomalies };
+        await using var connection = await source.DataSource.OpenConnectionAsync();
+
+        var anomalies = await connection.QueryAsync<AnomalyRow>(
+            """
+            SELECT time, sensor, model, score FROM (
+                SELECT time, sensor, model, score
+                FROM ai_results
+                WHERE device_id = @DeviceId AND kind = 'anomaly' AND is_anomaly
+                  AND time >= @From AND time < @To AND (@Sensor::text IS NULL OR sensor = @Sensor)
+                ORDER BY time DESC
+                LIMIT @Limit
+            ) newest
+            ORDER BY time, sensor
+            """,
+            args);
+
+        var predictions = await connection.QueryAsync<PredictionRow>(
+            """
+            SELECT sensor, model, time_bucket(make_interval(secs => @Bucket), target_time) AS bucket, avg(predicted) AS value
+            FROM ai_results
+            WHERE device_id = @DeviceId AND kind = 'prediction'
+              AND target_time >= @From AND target_time < @To AND (@Sensor::text IS NULL OR sensor = @Sensor)
+            GROUP BY sensor, model, bucket
+            ORDER BY sensor, model, bucket
+            """,
+            args);
+
+        return new AiResultsResult(
+            from,
+            to,
+            bucket,
+            anomalies.Select(r => new AnomalyPoint(ToUtc(r.time), r.sensor, r.model, r.score)).ToList(),
+            predictions
+                .GroupBy(r => (r.sensor, r.model))
+                .Select(g => new PredictionSeries(g.Key.sensor, g.Key.model, g.Select(r => new PredictionPoint(ToUtc(r.bucket), r.value)).ToList()))
+                .ToList());
+    }
+
     public async Task<bool> PingAsync(CancellationToken cancellationToken)
     {
         await using var connection = await source.DataSource.OpenConnectionAsync(cancellationToken);
@@ -119,6 +178,8 @@ public sealed class TelemetryQueries(TelemetryDataSource source)
 #pragma warning disable IDE1006
     private sealed record LatestRow(string device_id, string mode, string sensor, double value, DateTime time);
     private sealed record SeenRow(string device_id, string mode, DateTime last_seen);
+    private sealed record AnomalyRow(DateTime time, string sensor, string model, double score);
+    private sealed record PredictionRow(string sensor, string model, DateTime bucket, double value);
     private sealed record SeriesRow(string sensor, DateTime bucket, double avg, double min, double max);
 #pragma warning restore IDE1006
 }

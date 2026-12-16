@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/chx100966/EnviroMapper/blob/main/schemas/ai/v1.schema.json",
+  "title": "EnviroMapper AI result, version 1",
+  "description": "What one model found in one device message: anomaly verdicts and/or forecasts per sensor. Published by the AI service to the ai.results exchange as UTF-8 JSON. See README.md in this directory.",
+  "type": "object",
+  "required": ["schemaVersion", "messageId", "deviceId", "mode", "timestamp", "model", "results"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "description": "Major version of this schema.",
+      "const": 1
+    },
+    "messageId": {
+      "description": "Random UUID (lowercase) of this result message.",
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "deviceId": {
+      "description": "Device the evaluated readings came from (deviceId of the telemetry message).",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$"
+    },
+    "mode": {
+      "description": "Operating mode of the device.",
+      "enum": ["agriculture", "industry", "weather"]
+    },
+    "timestamp": {
+      "description": "Timestamp of the evaluated telemetry message (when the readings were taken), RFC 3339 in UTC (Z).",
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+    },
+    "model": {
+      "description": "Name and version of the model, e.g. industry-anomaly@1.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._@-]{0,63}$"
+    },
+    "results": {
+      "description": "One entry per sensor and kind.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "items": { "oneOf": [{ "$ref": "#/$defs/anomaly" }, { "$ref": "#/$defs/prediction" }] }
+    }
+  },
+  "$defs": {
+    "sensor": {
+      "description": "Sensor key of the device's mode (schemas/telemetry/v1.schema.json).",
+      "type": "string",
+      "pattern": "^[a-z][a-z_]{0,63}$"
+    },
+    "anomaly": {
+      "type": "object",
+      "required": ["sensor", "kind", "score", "isAnomaly"],
+      "additionalProperties": false,
+      "properties": {
+        "sensor": { "$ref": "#/$defs/sensor" },
+        "kind": { "const": "anomaly" },
+        "score": { "description": "Anomaly score, 0 (normal) to 1 (certainly anomalous).", "type": "number", "minimum": 0, "maximum": 1 },
+        "isAnomaly": { "description": "The model's verdict for this reading.", "type": "boolean" }
+      }
+    },
+    "prediction": {
+      "type": "object",
+      "required": ["sensor", "kind", "value", "targetTime"],
+      "additionalProperties": false,
+      "properties": {
+        "sensor": { "$ref": "#/$defs/sensor" },
+        "kind": { "const": "prediction" },
+        "value": { "description": "Forecast value, in the sensor's unit.", "type": "number" },
+        "targetTime": {
+          "description": "Time the forecast is for, RFC 3339 in UTC (Z).",
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+        }
+      }
+    }
+  }
+}
