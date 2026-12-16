@@ -62,6 +62,7 @@ The OpenAPI document is at `/api/openapi/v1.json` in the Development environment
 | `GET /api/devices/{id}/ai?from&to&sensor` | signed in | AI results: `anomalies` (readings a model flagged, ≤ 1000 newest) and `predictions` per sensor and model (forecasts for the range, bucketed like readings) |
 | `GET/PUT /api/devices/{id}/thresholds` | signed in / admin | alarm thresholds (PUT replaces the list) |
 | `GET /api/alerts?status&deviceId`, `POST /api/alerts/{id}/acknowledge` | signed in | alerts: `active` (default), `open`, `acknowledged`, `resolved`, `all` |
+| `GET /api/reports/{mode}?from&to` | signed in | report of one mode (default last 7 days, ≤ 366): per device and per sensor count/mean/min/max, alerts that started in the period by source (`threshold`/`ai`) and still open, plus the same for the whole mode |
 | `GET /api/health` | anyone | both databases reachable |
 | `/api/hubs/telemetry` | signed in | SignalR: `reading` and `alert` events |
 
