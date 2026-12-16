@@ -100,6 +100,34 @@ public class ContractTests
     }
 
     [TelemetryDbFact]
+    public async Task Api_reads_the_ai_results_ingest_writes()
+    {
+        await using var dataSource = await MigratedTelemetryDbAsync();
+        var deviceId = "test-" + Guid.NewGuid().ToString("N")[..12];
+        var time = DateTimeOffset.FromUnixTimeMilliseconds(DateTimeOffset.UtcNow.AddMinutes(-30).ToUnixTimeMilliseconds());
+        var store = new AiResultStore(dataSource);
+        await store.SaveAsync(new ValidatedAiResult(Guid.NewGuid(), deviceId, "industry", time, "anomaly@1",
+        [
+            new AiFinding("vibration", "anomaly", 0.95, true, null, null),
+            new AiFinding("temperature", "anomaly", 0.10, false, null, null),
+        ]), CancellationToken.None);
+        await store.SaveAsync(new ValidatedAiResult(Guid.NewGuid(), deviceId, "industry", time, "forecast@1",
+            [new AiFinding("temperature", "prediction", null, null, 71.5, time.AddMinutes(10))]), CancellationToken.None);
+
+        var queries = new TelemetryQueries(new TelemetryDataSource(dataSource));
+        var ai = await queries.AiResultsAsync(deviceId, time.AddHours(-1), time.AddHours(1), sensor: null);
+
+        Assert.Equal(new AnomalyPoint(time, "vibration", "anomaly@1", 0.95), Assert.Single(ai.Anomalies));
+        var forecast = Assert.Single(ai.Predictions);
+        Assert.Equal(("temperature", "forecast@1"), (forecast.Sensor, forecast.Model));
+        Assert.Equal(71.5, Assert.Single(forecast.Points).Value);
+
+        var vibrationOnly = await queries.AiResultsAsync(deviceId, time.AddHours(-1), time.AddHours(1), "vibration");
+        Assert.Single(vibrationOnly.Anomalies);
+        Assert.Empty(vibrationOnly.Predictions);
+    }
+
+    [TelemetryDbFact]
     public async Task Telemetry_migrations_can_run_again()
     {
         await using var dataSource = await MigratedTelemetryDbAsync();
