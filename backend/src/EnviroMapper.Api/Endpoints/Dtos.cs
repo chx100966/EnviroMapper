@@ -3,14 +3,15 @@ using EnviroMapper.Api.Telemetry;
 
 namespace EnviroMapper.Api.Endpoints;
 
-public sealed record UserDto(Guid Id, string Email, string DisplayName, string Role, DateTimeOffset CreatedAt)
+public sealed record UserDto(Guid Id, string Email, string DisplayName, string Role, bool NotifyByEmail, DateTimeOffset CreatedAt)
 {
-    public static UserDto From(User u) => new(u.Id, u.Email, u.DisplayName, u.Role, u.CreatedAt);
+    public static UserDto From(User u) => new(u.Id, u.Email, u.DisplayName, u.Role, u.NotifyByEmail, u.CreatedAt);
 }
 
 public sealed record LoginRequest(string Email, string Password);
 public sealed record LoginResponse(string Token, DateTimeOffset ExpiresAt, UserDto User);
 public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);
+public sealed record NotificationSettings(bool NotifyByEmail);
 public sealed record CreateUserRequest(string Email, string DisplayName, string Password, string Role);
 
 public sealed record ThresholdDto(string Sensor, double? Min, double? Max, bool Enabled)

@@ -59,5 +59,18 @@ public static class AuthEndpoints
             await db.SaveChangesAsync();
             return Results.NoContent();
         });
+
+        // Own alert e-mails on or off.
+        auth.MapPut("/notifications", async (NotificationSettings request, HttpContext http, AppDbContext db) =>
+        {
+            var user = await db.Users.FindAsync(http.User.UserId());
+            if (user is null)
+            {
+                return Results.Unauthorized();
+            }
+            user.NotifyByEmail = request.NotifyByEmail;
+            await db.SaveChangesAsync();
+            return Results.Ok(UserDto.From(user));
+        });
     }
 }
