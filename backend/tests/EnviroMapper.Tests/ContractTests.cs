@@ -84,6 +84,22 @@ public class ContractTests
     }
 
     [TelemetryDbFact]
+    public async Task Ingest_stores_ai_results_once()
+    {
+        await using var dataSource = await MigratedTelemetryDbAsync();
+        var time = DateTimeOffset.FromUnixTimeMilliseconds(DateTimeOffset.UtcNow.AddMinutes(-5).ToUnixTimeMilliseconds());
+        var result = new ValidatedAiResult(Guid.NewGuid(), "test-" + Guid.NewGuid().ToString("N")[..12], "weather", time, "test@1",
+        [
+            new AiFinding("temperature", "anomaly", 0.9, true, null, null),
+            new AiFinding("temperature", "prediction", null, null, 12.5, time.AddHours(1)),
+        ]);
+        var store = new AiResultStore(dataSource);
+
+        Assert.Equal(2, await store.SaveAsync(result, CancellationToken.None));
+        Assert.Equal(0, await store.SaveAsync(result with { MessageId = Guid.NewGuid() }, CancellationToken.None));
+    }
+
+    [TelemetryDbFact]
     public async Task Telemetry_migrations_can_run_again()
     {
         await using var dataSource = await MigratedTelemetryDbAsync();

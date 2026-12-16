@@ -22,6 +22,7 @@
        assembly, so the image needs the repository root as build context (Dockerfile.ingest). -->
   <ItemGroup>
     <EmbeddedResource Include="..\..\..\schemas\telemetry\v1.schema.json" LogicalName="telemetry.v1.schema.json" />
+    <EmbeddedResource Include="..\..\..\schemas\ai\v1.schema.json" LogicalName="ai.v1.schema.json" />
     <EmbeddedResource Include="..\..\..\db\telemetry\migrations\*.sql" LogicalName="migrations.%(Filename)%(Extension)" />
   </ItemGroup>
 

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "messageId": "7c6b5a49-3827-4615-9a4b-3c2d1e0f9a8b",
+  "deviceId": "sim-weather-01",
+  "mode": "weather",
+  "timestamp": "2026-11-06T20:15:30.789Z",
+  "model": "weather-temperature@1",
+  "results": [
+    { "sensor": "temperature", "kind": "prediction", "value": 11.8, "targetTime": "2026-11-06T21:15:30.789Z" }
+  ]
+}

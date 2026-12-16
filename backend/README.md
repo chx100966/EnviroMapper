@@ -4,7 +4,7 @@ C# / .NET 10. Two services and a shared library in one solution (`EnviroMapper.s
 
 | Project | What it is | Image |
 |---|---|---|
-| `src/EnviroMapper.Ingest` | Worker: `ingest.telemetry` queue → validation against [schemas/telemetry](../schemas/telemetry/README.md) → TimescaleDB → `telemetry.validated` exchange. Applies the [telemetry migrations](../db/telemetry/migrations/) on start. | [Dockerfile.ingest](Dockerfile.ingest) (context: repository root) |
+| `src/EnviroMapper.Ingest` | Worker: `ingest.telemetry` queue → validation against [schemas/telemetry](../schemas/telemetry/README.md) → TimescaleDB → `telemetry.validated` exchange; likewise the AI results: `ingest.ai-results` → [schemas/ai](../schemas/ai/README.md) → `ai_results` → `ai.validated`. Applies the [telemetry migrations](../db/telemetry/migrations/) on start. | [Dockerfile.ingest](Dockerfile.ingest) (context: repository root) |
 | `src/EnviroMapper.Api` | ASP.NET Core API under `/api`: sign-in (JWT), users, devices, readings, alarm thresholds, alerts, live feed (SignalR). EF Core migrations for `enviromapper_app`, applied on start. | [Dockerfile](Dockerfile) (context: `backend/`) |
 | `src/EnviroMapper.Contracts` | Shared: validated message, sensor catalog, broker connection, URL helpers. | — |
 | `tests/EnviroMapper.Tests` | xUnit: validation against the schema examples, threshold logic, catalog vs schema, contracts between the modules (`ContractTests`). | — |
@@ -13,7 +13,10 @@ C# / .NET 10. Two services and a shared library in one solution (`EnviroMapper.s
 device ─MQTT─▶ broker ─ingest.telemetry─▶ Ingest ─▶ TimescaleDB (readings)
                                             │
                                             └─▶ telemetry.validated ─▶ Api ─▶ threshold alerts (app DB)
-                                                                         └─▶ SignalR ─▶ web app
+                                                   │                     └─▶ SignalR ─▶ web app
+                                                   ▼
+                                                  AI ─ai.results─▶ ingest.ai-results ─▶ Ingest ─▶ TimescaleDB (ai_results)
+                                                                                          └─▶ ai.validated
 ```
 
 ## Run
