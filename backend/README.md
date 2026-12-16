@@ -99,7 +99,8 @@ as password, `From` on a domain verified in Resend.
 ```bash
 dotnet build && dotnet test
 # + the database contract tests, against any TimescaleDB (skipped without the variable; CI sets it):
-TEST_TELEMETRY_DB_URL=postgresql://postgres:<pw>@localhost:5432/<scratch-db> dotnet test
+TEST_TELEMETRY_DB_URL=postgresql://postgres:<pw>@localhost:5432/<scratch-db> \
+TEST_APP_DB_URL=postgresql://postgres:<pw>@localhost:5432/<another-scratch-db> dotnet test
 dotnet tool restore && dotnet ef migrations add <Name> -p src/EnviroMapper.Api -o Data/Migrations
 dotnet format
 ```

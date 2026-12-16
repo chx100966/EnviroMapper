@@ -38,6 +38,8 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 20
     env:
       TEST_TELEMETRY_DB_URL: postgresql://postgres:test@localhost:5432/telemetry
+      # Created and migrated by the tests (IntegrationFixTests.cs).
+      TEST_APP_DB_URL: postgresql://postgres:test@localhost:5432/app_test
     defaults:
       run:
         shell: bash

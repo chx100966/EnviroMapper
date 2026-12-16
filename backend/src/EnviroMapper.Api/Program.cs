@@ -66,6 +66,15 @@ builder.Services
                 }
                 return Task.CompletedTask;
             },
+            // A token outlives a deleted user: check the user still exists with the token's role.
+            OnTokenValidated = async context =>
+            {
+                var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
+                if (!await JwtTokens.IsCurrentAsync(context.Principal!, db))
+                {
+                    context.Fail("The user of this token no longer exists or has another role.");
+                }
+            },
         };
     });
 builder.Services.AddAuthorizationBuilder()
