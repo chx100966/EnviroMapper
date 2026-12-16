@@ -33,6 +33,7 @@ var telemetryConnection = builder.Configuration.GetConnectionString("Telemetry")
 builder.Services.AddSingleton(new TelemetryDataSource(NpgsqlDataSource.Create(ConnectionUrls.ToNpgsqlConnectionString(telemetryConnection))));
 builder.Services.AddSingleton<TelemetryQueries>();
 builder.Services.AddScoped<ThresholdEvaluator>();
+builder.Services.AddScoped<AnomalyEvaluator>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
 

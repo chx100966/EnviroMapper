@@ -83,6 +83,7 @@ public class ContractTests
         var stats = Assert.Single(await queries.StatsAsync("weather", time.AddMinutes(-1), time.AddMinutes(1)), s => s.DeviceId == deviceId && s.Sensor == "temperature");
         Assert.Equal((1L, 21.5, 21.5, 21.5), (stats.Count, stats.Avg, stats.Min, stats.Max));
 
+        Assert.Equal(21.5, (await queries.ValuesAtAsync(deviceId, time))["temperature"]);
         Assert.True(await queries.PingAsync(CancellationToken.None));
     }
 

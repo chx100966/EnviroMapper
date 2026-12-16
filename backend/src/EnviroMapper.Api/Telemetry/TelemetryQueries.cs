@@ -166,6 +166,16 @@ public sealed class TelemetryQueries(TelemetryDataSource source)
                 .ToList());
     }
 
+    /// <summary>The readings of one device message: sensor -> value at exactly <paramref name="time"/>.</summary>
+    public async Task<IReadOnlyDictionary<string, double>> ValuesAtAsync(string deviceId, DateTimeOffset time)
+    {
+        await using var connection = await source.DataSource.OpenConnectionAsync();
+        var rows = await connection.QueryAsync<(string Sensor, double Value)>(
+            "SELECT sensor, value FROM readings WHERE device_id = @DeviceId AND time = @Time",
+            new { DeviceId = deviceId, Time = time.UtcDateTime });
+        return rows.ToDictionary(r => r.Sensor, r => r.Value);
+    }
+
     public async Task<bool> PingAsync(CancellationToken cancellationToken)
     {
         await using var connection = await source.DataSource.OpenConnectionAsync(cancellationToken);

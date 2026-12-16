@@ -70,8 +70,14 @@ The OpenAPI document is at `/api/openapi/v1.json` in the Development environment
 
 A threshold alert opens on the first reading outside a sensor's threshold, follows the episode while
 readings stay outside (last and most extreme value), and resolves on the first reading back inside.
-Acknowledging only records that someone saw it. `source` is `threshold` today; the AI anomaly detection
-will add `ai` alerts to the same table, so both can be compared (the thesis hypothesis).
+Acknowledging only records that someone saw it.
+
+An AI alert (`source: ai`, `kind: anomaly`) follows the same episode rule on the AI results
+(`ai.validated`, [schemas/ai](../schemas/ai/README.md)) of registered devices: the first `isAnomaly: true`
+for a sensor opens it, later anomalies update it, the first `isAnomaly: false` resolves it.
+`peakValue` is the reading with the highest anomaly score of the episode, `limit` that score (0–1),
+`lastValue` the latest reading. Both kinds live in one table, so they can be compared (the thesis
+hypothesis), and both are e-mailed when they open (Notifications).
 
 ## Notifications
 
