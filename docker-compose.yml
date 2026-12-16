@@ -92,6 +92,13 @@ services:
       Jwt__SecretKey: ${JWT_SECRET:?set JWT_SECRET in .env (copy .env.example)}
       Seed__AdminEmail: ${SEED_ADMIN_EMAIL:-admin@enviromapper.local}
       Seed__AdminPassword: ${SEED_ADMIN_PASSWORD:?set SEED_ADMIN_PASSWORD in .env (copy .env.example)}
+      # Alert e-mails, off while SMTP_HOST is empty (backend/README.md, Notifications).
+      Notifications__AppUrl: ${NOTIFY_APP_URL:-http://localhost:3000}
+      Notifications__Smtp__Host: ${SMTP_HOST:-}
+      Notifications__Smtp__Port: ${SMTP_PORT:-587}
+      Notifications__Smtp__Username: ${SMTP_USERNAME:-}
+      Notifications__Smtp__Password: ${SMTP_PASSWORD:-}
+      Notifications__Smtp__From: ${SMTP_FROM:-}
     ports:
       - "127.0.0.1:${API_PORT:-8081}:8081"
     depends_on:

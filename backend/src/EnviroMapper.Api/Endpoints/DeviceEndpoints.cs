@@ -89,16 +89,15 @@ public static partial class DeviceEndpoints
 
         devices.MapGet("/{id}/readings", async (string id, DateTimeOffset? from, DateTimeOffset? to, string? sensor, TelemetryQueries telemetry) =>
         {
-            var end = to ?? DateTimeOffset.UtcNow;
-            var start = from ?? end.AddHours(-6);
-            if (start >= end || end - start > MaxRange)
-            {
-                return Results.ValidationProblem(new Dictionary<string, string[]>
-                {
-                    ["from"] = [$"Zakres musi być dodatni i nie dłuższy niż {MaxRange.TotalDays:0} dni."],
-                });
-            }
-            return Results.Ok(await telemetry.SeriesAsync(id, start, end, sensor));
+            var (start, end, error) = Range(from, to);
+            return error ?? Results.Ok(await telemetry.SeriesAsync(id, start, end, sensor));
+        });
+
+        // AI results: readings a model flagged as anomalies and forecasts for the range (schemas/ai).
+        devices.MapGet("/{id}/ai", async (string id, DateTimeOffset? from, DateTimeOffset? to, string? sensor, TelemetryQueries telemetry) =>
+        {
+            var (start, end, error) = Range(from, to);
+            return error ?? Results.Ok(await telemetry.AiResultsAsync(id, start, end, sensor));
         });
 
         devices.MapGet("/{id}/thresholds", async (string id, AppDbContext db) =>
@@ -184,6 +183,20 @@ public static partial class DeviceEndpoints
             .ExecuteUpdateAsync(s => s.SetProperty(a => a.Status, AlertStatus.Resolved).SetProperty(a => a.ResolvedAt, now));
         await transaction.CommitAsync();
         return Results.NoContent();
+    }
+
+    /// <summary>The time range of a query: the last 6 hours by default, positive and at most <see cref="MaxRange"/>.</summary>
+    private static (DateTimeOffset Start, DateTimeOffset End, IResult? Error) Range(DateTimeOffset? from, DateTimeOffset? to)
+    {
+        var end = to ?? DateTimeOffset.UtcNow;
+        var start = from ?? end.AddHours(-6);
+        IResult? error = start >= end || end - start > MaxRange
+            ? Results.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["from"] = [$"Zakres musi być dodatni i nie dłuższy niż {MaxRange.TotalDays:0} dni."],
+            })
+            : null;
+        return (start, end, error);
     }
 
     private static Dictionary<string, string[]> Validate(DeviceRequest request, bool isNew)

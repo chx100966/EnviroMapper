@@ -45,4 +45,14 @@ public static class BrokerConnector
         channel.ExchangeDeclareAsync(
             Messaging.ValidatedTelemetryExchange, ExchangeType.Topic, durable: true, autoDelete: false,
             cancellationToken: cancellationToken);
+
+    /// <summary>Declares the AI result exchanges (raw and validated), idempotent like the one above.</summary>
+    public static async Task DeclareAiResultExchangesAsync(IChannel channel, CancellationToken cancellationToken)
+    {
+        foreach (var exchange in new[] { Messaging.AiResultsExchange, Messaging.ValidatedAiResultsExchange })
+        {
+            await channel.ExchangeDeclareAsync(
+                exchange, ExchangeType.Topic, durable: true, autoDelete: false, cancellationToken: cancellationToken);
+        }
+    }
 }

@@ -4,7 +4,7 @@ C# / .NET 10. Two services and a shared library in one solution (`EnviroMapper.s
 
 | Project | What it is | Image |
 |---|---|---|
-| `src/EnviroMapper.Ingest` | Worker: `ingest.telemetry` queue → validation against [schemas/telemetry](../schemas/telemetry/README.md) → TimescaleDB → `telemetry.validated` exchange. Applies the [telemetry migrations](../db/telemetry/migrations/) on start. | [Dockerfile.ingest](Dockerfile.ingest) (context: repository root) |
+| `src/EnviroMapper.Ingest` | Worker: `ingest.telemetry` queue → validation against [schemas/telemetry](../schemas/telemetry/README.md) → TimescaleDB → `telemetry.validated` exchange; likewise the AI results: `ingest.ai-results` → [schemas/ai](../schemas/ai/README.md) → `ai_results` → `ai.validated`. Applies the [telemetry migrations](../db/telemetry/migrations/) on start. | [Dockerfile.ingest](Dockerfile.ingest) (context: repository root) |
 | `src/EnviroMapper.Api` | ASP.NET Core API under `/api`: sign-in (JWT), users, devices, readings, alarm thresholds, alerts, live feed (SignalR). EF Core migrations for `enviromapper_app`, applied on start. | [Dockerfile](Dockerfile) (context: `backend/`) |
 | `src/EnviroMapper.Contracts` | Shared: validated message, sensor catalog, broker connection, URL helpers. | — |
 | `tests/EnviroMapper.Tests` | xUnit: validation against the schema examples, threshold logic, catalog vs schema, contracts between the modules (`ContractTests`). | — |
@@ -13,7 +13,10 @@ C# / .NET 10. Two services and a shared library in one solution (`EnviroMapper.s
 device ─MQTT─▶ broker ─ingest.telemetry─▶ Ingest ─▶ TimescaleDB (readings)
                                             │
                                             └─▶ telemetry.validated ─▶ Api ─▶ threshold alerts (app DB)
-                                                                         └─▶ SignalR ─▶ web app
+                                                   │                     └─▶ SignalR ─▶ web app
+                                                   ▼
+                                                  AI ─ai.results─▶ ingest.ai-results ─▶ Ingest ─▶ TimescaleDB (ai_results)
+                                                                                          └─▶ ai.validated
 ```
 
 ## Run
@@ -49,12 +52,14 @@ The OpenAPI document is at `/api/openapi/v1.json` in the Development environment
 |---|---|---|
 | `POST /api/auth/login` | anyone | `{email, password}` → `{token, expiresAt, user}` |
 | `GET /api/auth/me`, `POST /api/auth/password` | signed in | current user, change own password |
+| `PUT /api/auth/notifications` | signed in | `{notifyByEmail}`: own alert e-mails on/off |
 | `GET/POST /api/users`, `DELETE /api/users/{id}` | admin | user accounts (roles `Admin`, `User`) |
 | `GET /api/meta/modes` | signed in | modes, sensors, units and ranges |
 | `GET /api/devices`, `GET /api/devices/{id}` | signed in | registered devices with latest readings and active alert count |
 | `GET /api/devices/discovered` | admin | devices sending telemetry that are not registered |
 | `POST/PUT/DELETE /api/devices/{id}` | admin | device registry |
 | `GET /api/devices/{id}/readings?from&to&sensor` | signed in | time series, averaged into buckets (≤ 500 points) |
+| `GET /api/devices/{id}/ai?from&to&sensor` | signed in | AI results: `anomalies` (readings a model flagged, ≤ 1000 newest) and `predictions` per sensor and model (forecasts for the range, bucketed like readings) |
 | `GET/PUT /api/devices/{id}/thresholds` | signed in / admin | alarm thresholds (PUT replaces the list) |
 | `GET /api/alerts?status&deviceId`, `POST /api/alerts/{id}/acknowledge` | signed in | alerts: `active` (default), `open`, `acknowledged`, `resolved`, `all` |
 | `GET /api/health` | anyone | both databases reachable |
@@ -66,6 +71,21 @@ A threshold alert opens on the first reading outside a sensor's threshold, follo
 readings stay outside (last and most extreme value), and resolves on the first reading back inside.
 Acknowledging only records that someone saw it. `source` is `threshold` today; the AI anomaly detection
 will add `ai` alerts to the same table, so both can be compared (the thesis hypothesis).
+
+## Notifications
+
+When an alert opens, every user with `notifyByEmail` (on by default) gets an e-mail with the device,
+sensor, description, start time and a link to the device page. Sending runs in the background, so
+the mail server never slows down alerting. It is off until `Notifications__Smtp__Host` and
+`Notifications__Smtp__From` are set (`SMTP_*` in `.env` for docker compose):
+
+| Setting | |
+|---|---|
+| `Notifications__Smtp__Host`, `__Port` (587), `__Username`, `__Password`, `__From`, `__EnableSsl` (true) | any SMTP server with STARTTLS |
+| `Notifications__AppUrl` | address of the web app, for the link |
+
+Resend works through its SMTP interface: host `smtp.resend.com`, port 587, user `resend`, the API key
+as password, `From` on a domain verified in Resend.
 
 ## Development
 

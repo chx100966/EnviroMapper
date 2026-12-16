@@ -14,6 +14,8 @@ public sealed class User
     public required string DisplayName { get; set; }
     public string PasswordHash { get; set; } = "";
     public required string Role { get; set; }
+    /// <summary>E-mail me when an alert opens (Notifications/AlertNotifier).</summary>
+    public bool NotifyByEmail { get; set; } = true;
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 

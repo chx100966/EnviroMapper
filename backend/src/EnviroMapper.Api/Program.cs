@@ -2,6 +2,7 @@ using EnviroMapper.Api.Alerts;
 using EnviroMapper.Api.Auth;
 using EnviroMapper.Api.Data;
 using EnviroMapper.Api.Endpoints;
+using EnviroMapper.Api.Notifications;
 using EnviroMapper.Api.Telemetry;
 using EnviroMapper.Contracts;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -16,6 +17,8 @@ using Npgsql;
 //   Broker__Url                                           amqp:// URL (live readings, threshold alerts)
 //   Jwt__SecretKey                                        token signing key, >= 32 characters
 //   Seed__AdminEmail, Seed__AdminPassword                 first administrator, created when there are no users
+//   Notifications__Smtp__Host, __Port, __Username, __Password, __From, Notifications__AppUrl
+//                                                         alert e-mails (off without Host/From), Notifications/AlertNotifier.cs
 var builder = WebApplication.CreateBuilder(args);
 
 // snake_case tables and columns, like the telemetry database (db/telemetry/migrations), so hand-written
@@ -76,6 +79,10 @@ builder.Services
 builder.Services.AddAuthorizationBuilder()
     .SetFallbackPolicy(new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build())
     .AddPolicy(Policies.Admin, policy => policy.RequireRole(Roles.Admin));
+
+builder.Services.AddSingleton(builder.Configuration.GetSection("Notifications").Get<NotificationOptions>() ?? new NotificationOptions());
+builder.Services.AddSingleton<AlertNotifier>();
+builder.Services.AddHostedService(services => services.GetRequiredService<AlertNotifier>());
 
 builder.Services.AddSignalR();
 builder.Services.AddHostedService<LiveTelemetryListener>();
