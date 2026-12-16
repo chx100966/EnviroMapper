@@ -2,6 +2,7 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
 using EnviroMapper.Api.Data;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 
 namespace EnviroMapper.Api.Auth;
@@ -44,6 +45,21 @@ public sealed class JwtTokens(JwtOptions options, TimeProvider time)
             expires: expires.UtcDateTime,
             signingCredentials: new SigningCredentials(options.SigningKey(), SecurityAlgorithms.HmacSha256));
         return (new JwtSecurityTokenHandler().WriteToken(token), expires);
+    }
+
+    /// <summary>
+    /// Whether a signed, unexpired token still speaks for a user: the user exists and has the role
+    /// the token claims. Without this check a deleted administrator keeps admin rights until the
+    /// token expires (Jwt:LifetimeHours).
+    /// </summary>
+    public static async Task<bool> IsCurrentAsync(ClaimsPrincipal principal, AppDbContext db)
+    {
+        if (!Guid.TryParse(principal.FindFirstValue(JwtRegisteredClaimNames.Sub), out var id))
+        {
+            return false;
+        }
+        var role = principal.FindFirstValue("role");
+        return await db.Users.AnyAsync(u => u.Id == id && u.Role == role);
     }
 }
 
