@@ -80,6 +80,7 @@ public class ContractTests
         var point = Assert.Single(Assert.Single(readings.Series).Points);
         Assert.Equal((21.5, 21.5, 21.5), (point.Avg, point.Min, point.Max));
 
+        Assert.Equal(21.5, (await queries.ValuesAtAsync(deviceId, time))["temperature"]);
         Assert.True(await queries.PingAsync(CancellationToken.None));
     }
 
