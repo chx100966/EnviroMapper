@@ -7,7 +7,7 @@ C# / .NET 10. Two services and a shared library in one solution (`EnviroMapper.s
 | `src/EnviroMapper.Ingest` | Worker: `ingest.telemetry` queue → validation against [schemas/telemetry](../schemas/telemetry/README.md) → TimescaleDB → `telemetry.validated` exchange. Applies the [telemetry migrations](../db/telemetry/migrations/) on start. | [Dockerfile.ingest](Dockerfile.ingest) (context: repository root) |
 | `src/EnviroMapper.Api` | ASP.NET Core API under `/api`: sign-in (JWT), users, devices, readings, alarm thresholds, alerts, live feed (SignalR). EF Core migrations for `enviromapper_app`, applied on start. | [Dockerfile](Dockerfile) (context: `backend/`) |
 | `src/EnviroMapper.Contracts` | Shared: validated message, sensor catalog, broker connection, URL helpers. | — |
-| `tests/EnviroMapper.Tests` | xUnit: validation against the schema examples, threshold logic, catalog vs schema. | — |
+| `tests/EnviroMapper.Tests` | xUnit: validation against the schema examples, threshold logic, catalog vs schema, contracts between the modules (`ContractTests`). | — |
 
 ```
 device ─MQTT─▶ broker ─ingest.telemetry─▶ Ingest ─▶ TimescaleDB (readings)
@@ -71,6 +71,8 @@ will add `ai` alerts to the same table, so both can be compared (the thesis hypo
 
 ```bash
 dotnet build && dotnet test
+# + the database contract tests, against any TimescaleDB (skipped without the variable; CI sets it):
+TEST_TELEMETRY_DB_URL=postgresql://postgres:<pw>@localhost:5432/<scratch-db> dotnet test
 dotnet tool restore && dotnet ef migrations add <Name> -p src/EnviroMapper.Api -o Data/Migrations
 dotnet format
 ```

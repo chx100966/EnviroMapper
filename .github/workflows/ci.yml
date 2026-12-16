@@ -23,6 +23,21 @@ env:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    # TimescaleDB for the contract tests (ContractTests.cs): ingest writes, the API reads.
+    services:
+      telemetry-db:
+        image: timescale/timescaledb:2.31.0-pg17
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: telemetry
+          TIMESCALEDB_TELEMETRY: "off"
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      TEST_TELEMETRY_DB_URL: postgresql://postgres:test@localhost:5432/telemetry
     defaults:
       run:
         shell: bash
