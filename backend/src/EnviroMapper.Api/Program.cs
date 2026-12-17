@@ -2,6 +2,7 @@ using EnviroMapper.Api.Alerts;
 using EnviroMapper.Api.Auth;
 using EnviroMapper.Api.Data;
 using EnviroMapper.Api.Endpoints;
+using EnviroMapper.Api.Llm;
 using EnviroMapper.Api.Secrets;
 using EnviroMapper.Api.Notifications;
 using EnviroMapper.Api.Telemetry;
@@ -26,6 +27,8 @@ var builder = WebApplication.CreateBuilder(args);
 // SQL needs no quoted identifiers in either database.
 builder.Services.AddEnviroMapperDataProtection();
 builder.Services.AddScoped<SecretStore>();
+builder.Services.AddHttpClient(LlmService.HttpClientName, http => http.Timeout = TimeSpan.FromSeconds(60));
+builder.Services.AddScoped<LlmService>();
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("App")
             ?? throw new InvalidOperationException("ConnectionStrings:App is not set"))

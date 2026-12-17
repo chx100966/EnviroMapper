@@ -127,7 +127,10 @@ public static class AiProviders
 {
     public const string None = "none";
     public const string Anthropic = "anthropic";
-    public static readonly string[] All = [None, Anthropic];
+    public const string OpenAi = "openai";
+    public const string OpenRouter = "openrouter";
+    public const string Google = "google";
+    public static readonly string[] All = [None, Anthropic, OpenAi, OpenRouter, Google];
 }
 
 /// <summary>
@@ -160,4 +163,27 @@ public sealed class SettingsAudit
     public Guid? UserId { get; set; }
     public required string Area { get; set; }
     public required string Change { get; set; }
+}
+
+public static class LlmPurpose
+{
+    public const string Test = "test";
+    public const string Escalation = "escalation";
+    public const string Agent = "agent";
+}
+
+/// <summary>One call to the LLM provider: who and what for, tokens, time, outcome (Llm/LlmService). For limits and costs.</summary>
+public sealed class LlmUsage
+{
+    public long Id { get; set; }
+    public DateTimeOffset At { get; set; }
+    public required string Purpose { get; set; }
+    public Guid? UserId { get; set; }
+    public required string Provider { get; set; }
+    public required string Model { get; set; }
+    public int InputTokens { get; set; }
+    public int OutputTokens { get; set; }
+    public int DurationMs { get; set; }
+    /// <summary>Null when the call succeeded.</summary>
+    public string? Error { get; set; }
 }

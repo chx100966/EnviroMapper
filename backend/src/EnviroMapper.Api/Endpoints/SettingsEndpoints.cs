@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using EnviroMapper.Api.Auth;
 using EnviroMapper.Api.Data;
+using EnviroMapper.Api.Llm;
 using EnviroMapper.Api.Secrets;
 using Microsoft.EntityFrameworkCore;
 
@@ -17,12 +18,15 @@ public sealed record AiSettingsDto(
 
 public sealed record ApiKeyRequest(string ApiKey);
 
+public sealed record ConnectionTestDto(bool Ok, string Provider, string Model, int LatencyMs, string? Reply, string? Error);
+
 public sealed record AuditDto(DateTimeOffset At, string? User, string Area, string Change);
 
 /// <summary>What AI settings are accepted. Pure, so it is tested directly.</summary>
 public static partial class AiSettingsRules
 {
-    [GeneratedRegex("^[a-z0-9][a-z0-9.:_-]{0,63}$")]
+    // OpenRouter ids have a vendor prefix and a variant: "anthropic/claude-haiku-5-5", "…:free".
+    [GeneratedRegex("^[a-z0-9][a-z0-9./:_-]{0,63}$")]
     private static partial Regex ModelId();
 
     public static Dictionary<string, string[]> Validate(AiSettingsRequest r, bool hasKey)
@@ -38,11 +42,11 @@ public static partial class AiSettingsRules
         }
         if (!ModelId().IsMatch(r.EscalationModel ?? ""))
         {
-            errors["escalationModel"] = ["Podaj identyfikator modelu, np. claude-haiku-5-5."];
+            errors["escalationModel"] = ["Podaj identyfikator modelu providera, np. claude-haiku-5-5, gpt-5-mini, gemini-3.8-flash."];
         }
         if (!ModelId().IsMatch(r.AgentModel ?? ""))
         {
-            errors["agentModel"] = ["Podaj identyfikator modelu, np. claude-sonnet-5-5."];
+            errors["agentModel"] = ["Podaj identyfikator modelu providera, np. claude-sonnet-5-5."];
         }
         if (r.UncertaintyMin < 0 || r.UncertaintyMax > 1 || r.UncertaintyMin >= r.UncertaintyMax)
         {
@@ -135,6 +139,24 @@ public static class SettingsEndpoints
             return Results.NoContent();
         });
 
+        // One tiny request with the saved provider, key and escalation model: does it work, and how fast.
+        settings.MapPost("/ai/test", async (HttpContext http, LlmService llm, CancellationToken ct) =>
+        {
+            var s = await llm.SettingsAsync(ct);
+            var started = TimeProvider.System.GetTimestamp();
+            try
+            {
+                var reply = await llm.CompleteAsync(LlmPurpose.Test, new LlmRequest(
+                    s.EscalationModel, "To jest test połączenia.", [LlmMessage.User("Odpowiedz jednym słowem: OK")], MaxTokens: 16),
+                    http.User.UserId(), ct);
+                return new ConnectionTestDto(true, s.Provider, s.EscalationModel, Elapsed(started), reply.Text?.Trim(), null);
+            }
+            catch (LlmException e)
+            {
+                return new ConnectionTestDto(false, s.Provider, s.EscalationModel, Elapsed(started), null, e.Message);
+            }
+        });
+
         settings.MapGet("/audit", async (string? area, AppDbContext db) =>
             await db.SettingsAudit
                 .Where(a => area == null || a.Area == area)
@@ -144,6 +166,8 @@ public static class SettingsEndpoints
                 .SelectMany(x => x.users.DefaultIfEmpty(), (x, u) => new AuditDto(x.a.At, u == null ? null : u.DisplayName, x.a.Area, x.a.Change))
                 .ToListAsync());
     }
+
+    private static int Elapsed(long started) => (int)TimeProvider.System.GetElapsedTime(started).TotalMilliseconds;
 
     private static async Task<AiSettings> LoadAsync(AppDbContext db)
     {

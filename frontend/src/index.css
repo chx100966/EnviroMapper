@@ -1448,6 +1448,10 @@ select:disabled {
   font-size: 0.8rem;
   color: var(--status-critical-text);
 }
+.test-ok {
+  font-size: 0.8rem;
+  color: var(--status-good-text);
+}
 .error-box {
   background: color-mix(in srgb, var(--status-critical) 10%, transparent);
   color: var(--status-critical-text);
