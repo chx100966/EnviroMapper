@@ -6,7 +6,7 @@ import { ErrorBox } from '../components/Field'
 import { QueryInput } from '../components/QueryInput'
 import { Icon } from '../components/Icon'
 import { TimeRangePicker } from '../components/TimeRangePicker'
-import { findSensor } from '../lib/format'
+import { findSensor, plural } from '../lib/format'
 import { useTimeRange } from '../lib/hooks'
 import { readingsQuery, useDevices, useModes } from '../lib/queries'
 import { absolute, type TimeRange } from '../lib/timeRange'
@@ -248,10 +248,6 @@ export function ExplorePage() {
     </>
   )
 }
-
-const pluralRules = new Intl.PluralRules('pl')
-const plural = (n: number, one: string, few: string, many: string) =>
-  `${n} ${{ one, few }[pluralRules.select(n) as 'one' | 'few'] ?? many}`
 
 /** Series picked by a query (lib/ql): typed, run with Enter, kept in the URL as `q`. */
 function QueryExplore({

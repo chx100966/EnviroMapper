@@ -13,6 +13,7 @@ import {
   YAxis,
 } from 'recharts'
 import type { SeriesPoint, Threshold } from '../api/types'
+import { downloadCsv } from '../lib/download'
 import { formatAxisTime, formatDateTime, formatValue } from '../lib/format'
 import { useStoredState } from '../lib/hooks'
 import { Icon } from './Icon'
@@ -136,24 +137,17 @@ function toRows(series: PanelSeries[]): Row[] {
   return [...rows.values()].sort((a, b) => a.t - b.t)
 }
 
-function downloadCsv(name: string, series: PanelSeries[], rows: Row[]) {
-  const header = ['time', ...series.flatMap((s) => [`${s.label} avg`, `${s.label} min`, `${s.label} max`])]
-  const quote = (v: string) => `"${v.replaceAll('"', '""')}"`
-  const lines = rows.map((r) =>
-    [
+function exportCsv(name: string, series: PanelSeries[], rows: Row[]) {
+  downloadCsv(name, [
+    ['time', ...series.flatMap((s) => [`${s.label} avg`, `${s.label} min`, `${s.label} max`])],
+    ...rows.map((r) => [
       new Date(r.t).toISOString(),
       ...series.flatMap((_, i) => {
         const band = r[`b${i}`] as [number, number] | undefined
-        return [r[`s${i}`] ?? '', band?.[0] ?? '', band?.[1] ?? '']
+        return [r[`s${i}`] as number | undefined, band?.[0], band?.[1]]
       }),
-    ].join(','),
-  )
-  const blob = new Blob([[header.map(quote).join(','), ...lines].join('\n')], { type: 'text/csv;charset=utf-8' })
-  const link = document.createElement('a')
-  link.href = URL.createObjectURL(blob)
-  link.download = `${name}.csv`
-  link.click()
-  URL.revokeObjectURL(link.href)
+    ]),
+  ])
 }
 
 const parseLimit = (v: string) =>
@@ -260,7 +254,7 @@ export function ChartPanel(props: Props) {
             title="Eksportuj CSV"
             aria-label="Eksportuj CSV"
             disabled={rows.length === 0}
-            onClick={() => downloadCsv(title.replaceAll(/\W+/g, '_'), series, rows)}
+            onClick={() => exportCsv(title.replaceAll(/\W+/g, '_'), series, rows)}
           >
             <Icon name="download" />
           </button>

@@ -7,6 +7,7 @@ import { AccountPage } from './pages/AccountPage'
 import { AdminDevicesPage } from './pages/AdminDevicesPage'
 import { AdminUsersPage } from './pages/AdminUsersPage'
 import { AlertsPage } from './pages/AlertsPage'
+import { ReportsPage } from './pages/ReportsPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { LoginPage } from './pages/LoginPage'
 
@@ -53,6 +54,7 @@ export default function App() {
           }
         />
         <Route path="alerts" element={<AlertsPage />} />
+        <Route path="reports" element={<ReportsPage />} />
         <Route path="account" element={<AccountPage />} />
         <Route
           path="admin/devices"

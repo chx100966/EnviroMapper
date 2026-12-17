@@ -37,3 +37,8 @@ export const findSensor = (modes: ModeInfo[] | undefined, mode: string, sensor: 
 
 export const modeLabel = (modes: ModeInfo[] | undefined, mode: string) =>
   modes?.find((m) => m.key === mode)?.label ?? mode
+
+const pluralRules = new Intl.PluralRules('pl')
+/** "1 seria", "3 serie", "5 serii": the count with the Polish form that fits it. */
+export const plural = (n: number, one: string, few: string, many: string) =>
+  `${n.toLocaleString('pl')} ${{ one, few }[pluralRules.select(n) as 'one' | 'few'] ?? many}`
