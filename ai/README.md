@@ -118,6 +118,17 @@ sensor and labelled per reading ([dataset.py](ml/dataset.py)):
 About 4 episodes per sensor and day, an hour apart at least; ~10 % of the readings are anomalous.
 The first 70 % of the time trains, the last 30 % tests (no shuffling: it is a time series).
 
+### Features and exploration
+
+[features.py](ml/features.py) describes each reading by 14 features computed from it and the half
+hour before it (120 readings): the value and hour of day, the jump from the previous reading,
+distances from the recent mean and trend, recent slopes and spreads, the share of zero steps
+(stuck sensor) and the recent step size against the usual one (noise). Training and the analytics
+service call the same function, so the model sees identical inputs in both.
+
+`python -m ml.explore` writes [results/eda.md](ml/results/eda.md): signal statistics, anomaly
+shares per kind, and the mutual information of each feature with the anomaly label.
+
 ## Tests
 
 ```bash
