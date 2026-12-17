@@ -97,6 +97,18 @@ for a sensor opens it, later anomalies update it, the first `isAnomaly: false` r
 `lastValue` the latest reading. Both kinds live in one table, so they can be compared (the thesis
 hypothesis), and both are e-mailed when they open (Notifications).
 
+**Escalation to the LLM** (`Alerts/Escalation`): when escalation is on, an ML anomaly score inside
+the uncertainty band of the AI settings (default 0.4–0.7) goes to the LLM with the context — the
+device, its sensor and threshold, the last 30 minutes of readings, the ML model and score, the
+device's 5 latest alerts — and the LLM answers JSON `{isAnomaly, confidence, reason}`. Its verdict
+replaces the ML one in the alert rule, the Polish reason is appended to the alert message (and so
+to the e-mail), and the decision is published to `ai.results` as model `llm-<model id>`, so ingest
+stores it in `ai_results` next to the ML result (the API ignores those results when they come back).
+Without a decision — a limit or cooldown, a provider error, an unreadable answer — the fallback of
+the settings applies (keep the ML verdict, or skip the finding), always logged. Platform text in
+the prompt is wrapped in `<dane>` and the system prompt forbids following instructions found
+there; the escalation has no tools, so injected text can at most sway one verdict.
+
 ## Notifications
 
 When an alert opens, every user with `notifyByEmail` (on by default) gets an e-mail with the device,

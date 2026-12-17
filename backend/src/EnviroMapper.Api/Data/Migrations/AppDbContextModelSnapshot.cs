@@ -54,6 +54,12 @@ namespace EnviroMapper.Api.Data.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("escalation_enabled");
 
+                    b.Property<string>("EscalationFallback")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("escalation_fallback");
+
                     b.Property<string>("EscalationModel")
                         .IsRequired()
                         .HasMaxLength(64)

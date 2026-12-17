@@ -251,6 +251,7 @@ const formOf = (s: AiSettings): Form => ({
   maxTokensPerDay: s.maxTokensPerDay,
   inputPricePerMTokUsd: s.inputPricePerMTokUsd,
   outputPricePerMTokUsd: s.outputPricePerMTokUsd,
+  escalationFallback: s.escalationFallback,
 })
 
 const PURPOSES: Record<string, string> = { escalation: 'Eskalacja', agent: 'Agent', test: 'Test połączenia' }
@@ -429,6 +430,19 @@ function SettingsForm({ settings }: { settings: AiSettings }) {
             value={form.uncertaintyMax}
             onChange={(e) => set('uncertaintyMax', num(e.target.value))}
           />
+        </Field>
+        <Field
+          label="Gdy model nie odpowie"
+          error={err('escalationFallback')}
+          hint="Limit wyczerpany, błąd providera lub nieczytelna odpowiedź. Zawsze trafia do logu."
+        >
+          <select
+            value={form.escalationFallback}
+            onChange={(e) => set('escalationFallback', e.target.value as Form['escalationFallback'])}
+          >
+            <option value="ml">Zostaw werdykt ML</option>
+            <option value="skip">Pomiń wykrycie</option>
+          </select>
         </Field>
       </div>
 

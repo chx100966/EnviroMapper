@@ -12,13 +12,13 @@ public sealed record AiSettingsRequest(
     double UncertaintyMin, double UncertaintyMax, int MaxCallsPerHour, int MaxCallsPerDay, decimal MonthlyBudgetUsd,
     int MaxCallsPerMinute = 10, int EscalationCooldownMinutes = 10, int AgentMaxCallsPerHour = 120,
     int AgentMaxCallsPerUserPerDay = 200, int MaxTokensPerDay = 2_000_000,
-    decimal InputPricePerMTokUsd = 0.10m, decimal OutputPricePerMTokUsd = 0.50m);
+    decimal InputPricePerMTokUsd = 0.10m, decimal OutputPricePerMTokUsd = 0.50m, string EscalationFallback = EscalationFallbacks.KeepMl);
 
 public sealed record AiSettingsDto(
     string Provider, string EscalationModel, string AgentModel, bool EscalationEnabled, bool AgentEnabled,
     double UncertaintyMin, double UncertaintyMax, int MaxCallsPerHour, int MaxCallsPerDay, decimal MonthlyBudgetUsd,
     int MaxCallsPerMinute, int EscalationCooldownMinutes, int AgentMaxCallsPerHour, int AgentMaxCallsPerUserPerDay,
-    int MaxTokensPerDay, decimal InputPricePerMTokUsd, decimal OutputPricePerMTokUsd,
+    int MaxTokensPerDay, decimal InputPricePerMTokUsd, decimal OutputPricePerMTokUsd, string EscalationFallback,
     SecretInfo? ApiKey, DateTimeOffset UpdatedAt);
 
 public sealed record UsageTotals(int Calls, int Errors, long InputTokens, long OutputTokens, decimal CostUsd);
@@ -90,6 +90,10 @@ public static partial class AiSettingsRules
         Range("agentMaxCallsPerHour", r.AgentMaxCallsPerHour, 10_000, "Limit agenta na godzinę");
         Range("agentMaxCallsPerUserPerDay", r.AgentMaxCallsPerUserPerDay, 10_000, "Limit agenta na użytkownika");
         Range("maxTokensPerDay", r.MaxTokensPerDay, 1_000_000_000, "Tokeny na dobę");
+        if (!EscalationFallbacks.All.Contains(r.EscalationFallback))
+        {
+            errors["escalationFallback"] = ["Zachowanie awaryjne: ml (zostaw werdykt ML) albo skip (pomiń)."];
+        }
         if (r.InputPricePerMTokUsd is < 0 or > 1_000 || r.OutputPricePerMTokUsd is < 0 or > 1_000)
         {
             errors["outputPricePerMTokUsd"] = ["Ceny za milion tokenów: od 0 do 1000 USD."];
@@ -138,6 +142,7 @@ public static class SettingsEndpoints
             s.MaxTokensPerDay = request.MaxTokensPerDay;
             s.InputPricePerMTokUsd = request.InputPricePerMTokUsd;
             s.OutputPricePerMTokUsd = request.OutputPricePerMTokUsd;
+            s.EscalationFallback = request.EscalationFallback;
             s.UpdatedAt = time.GetUtcNow();
             s.UpdatedBy = http.User.UserId();
             if (changes.Count > 0)
@@ -266,6 +271,7 @@ public static class SettingsEndpoints
         Check("tokeny/dobę", s.MaxTokensPerDay, r.MaxTokensPerDay);
         Check("cena wejścia USD/1M", s.InputPricePerMTokUsd, r.InputPricePerMTokUsd);
         Check("cena wyjścia USD/1M", s.OutputPricePerMTokUsd, r.OutputPricePerMTokUsd);
+        Check("bez decyzji LLM", s.EscalationFallback, r.EscalationFallback);
         return changes;
     }
 
@@ -275,5 +281,5 @@ public static class SettingsEndpoints
         s.Provider, s.EscalationModel, s.AgentModel, s.EscalationEnabled, s.AgentEnabled,
         s.UncertaintyMin, s.UncertaintyMax, s.MaxCallsPerHour, s.MaxCallsPerDay, s.MonthlyBudgetUsd,
         s.MaxCallsPerMinute, s.EscalationCooldownMinutes, s.AgentMaxCallsPerHour, s.AgentMaxCallsPerUserPerDay,
-        s.MaxTokensPerDay, s.InputPricePerMTokUsd, s.OutputPricePerMTokUsd, key, s.UpdatedAt);
+        s.MaxTokensPerDay, s.InputPricePerMTokUsd, s.OutputPricePerMTokUsd, s.EscalationFallback, key, s.UpdatedAt);
 }
