@@ -133,6 +133,15 @@ public static class AiProviders
     public static readonly string[] All = [None, Anthropic, OpenAi, OpenRouter, Google];
 }
 
+public static class EscalationFallbacks
+{
+    /// <summary>Without an LLM decision the ML verdict stands.</summary>
+    public const string KeepMl = "ml";
+    /// <summary>Without an LLM decision the uncertain finding is ignored.</summary>
+    public const string Skip = "skip";
+    public static readonly string[] All = [KeepMl, Skip];
+}
+
 /// <summary>
 /// AI settings (one row): provider, models for ML escalation and the platform agent, when the ML
 /// score is uncertain enough to ask the LLM, and the call limits. Read on each use: no restart.
@@ -148,6 +157,8 @@ public sealed class AiSettings
     /// <summary>ML anomaly scores in [UncertaintyMin, UncertaintyMax] go to the LLM.</summary>
     public double UncertaintyMin { get; set; } = 0.4;
     public double UncertaintyMax { get; set; } = 0.7;
+    /// <summary>What happens to an uncertain finding when the LLM can't decide (EscalationFallbacks).</summary>
+    public string EscalationFallback { get; set; } = EscalationFallbacks.KeepMl;
     // Limits (Llm/LlmLimits); 0 = no limit. Escalation calls per minute/hour/day (rolling):
     public int MaxCallsPerMinute { get; set; } = 10;
     public int MaxCallsPerHour { get; set; } = 60;

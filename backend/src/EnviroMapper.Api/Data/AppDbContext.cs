@@ -84,6 +84,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.Property(x => x.Provider).HasMaxLength(32);
             e.Property(x => x.EscalationModel).HasMaxLength(64);
             e.Property(x => x.AgentModel).HasMaxLength(64);
+            e.Property(x => x.EscalationFallback).HasMaxLength(16);
             e.Property(x => x.MonthlyBudgetUsd).HasPrecision(12, 2);
             e.Property(x => x.InputPricePerMTokUsd).HasPrecision(12, 4);
             e.Property(x => x.OutputPricePerMTokUsd).HasPrecision(12, 4);

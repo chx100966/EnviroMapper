@@ -21,6 +21,7 @@ public sealed class LiveTelemetryListener(
     IServiceScopeFactory scopes,
     IHubContext<TelemetryHub> hub,
     AlertNotifier notifier,
+    AiResultPublisher publisher,
     ILogger<LiveTelemetryListener> logger) : BackgroundService
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -39,6 +40,9 @@ public sealed class LiveTelemetryListener(
         await BrokerConnector.DeclareValidatedTelemetryExchangeAsync(channel, stoppingToken);
         await BrokerConnector.DeclareAiResultExchangesAsync(channel, stoppingToken);
         await channel.BasicQosAsync(0, 20, false, stoppingToken);
+        // A channel of its own for publishing (the LLM's escalation decisions), apart from consuming.
+        await using var publishing = await connection.CreateChannelAsync(cancellationToken: stoppingToken);
+        publisher.Attach(publishing);
 
         await ListenAsync<ValidatedTelemetry>(channel, Messaging.ValidatedTelemetryExchange, async (message, scope, ct) =>
         {

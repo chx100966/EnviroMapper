@@ -40,6 +40,8 @@ builder.Services.AddSingleton(new TelemetryDataSource(NpgsqlDataSource.Create(Co
 builder.Services.AddSingleton<TelemetryQueries>();
 builder.Services.AddScoped<ThresholdEvaluator>();
 builder.Services.AddScoped<AnomalyEvaluator>();
+builder.Services.AddScoped<Escalation>();
+builder.Services.AddSingleton<AiResultPublisher>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
 

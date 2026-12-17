@@ -1,5 +1,6 @@
 using System.Globalization;
 using EnviroMapper.Api.Data;
+using EnviroMapper.Api.Llm;
 using EnviroMapper.Api.Telemetry;
 using EnviroMapper.Contracts;
 using Microsoft.EntityFrameworkCore;
@@ -11,15 +12,17 @@ namespace EnviroMapper.Api.Alerts;
 /// the first anomaly verdict for a sensor of a registered device opens an alert, later anomalies
 /// update it, the first normal verdict resolves it. PeakValue is the reading with the highest
 /// anomaly score of the episode and Limit that score (0-1); LastValue is the latest reading.
+/// Uncertain verdicts may first go to the LLM (Escalation); the LLM's own results ("llm-…" models,
+/// published by Escalation and stored by ingest) are records only and are not evaluated again.
 /// </summary>
-public sealed class AnomalyEvaluator(AppDbContext db, TelemetryQueries telemetry, ILogger<AnomalyEvaluator> logger)
+public sealed class AnomalyEvaluator(AppDbContext db, TelemetryQueries telemetry, LlmService llm, Escalation escalation, ILogger<AnomalyEvaluator> logger)
 {
     public const string Kind = "anomaly";
 
     private static readonly CultureInfo Polish = CultureInfo.GetCultureInfo("pl-PL");
 
     /// <summary>Pure episode step for one finding; changes <paramref name="current"/> in place. Null: nothing to do.</summary>
-    public static ThresholdEvaluator.Change? Step(Alert? current, ValidatedAiResult result, AiFinding finding, double reading)
+    public static ThresholdEvaluator.Change? Step(Alert? current, ValidatedAiResult result, AiFinding finding, double reading, string? note = null)
     {
         if (current is not null && result.Timestamp <= current.LastSeenAt)
         {
@@ -46,6 +49,11 @@ public sealed class AnomalyEvaluator(AppDbContext db, TelemetryQueries telemetry
                     Message = string.Format(Polish, "{0}: anomalia przy {1:0.##} {2} (model {3}, wynik {4:0.00})",
                         sensor?.Label ?? finding.Sensor, reading, sensor?.Unit ?? "", result.Model, score).Replace("  ", " "),
                 };
+                if (note is not null)
+                {
+                    alert.Message = $"{alert.Message}; {note}";
+                    alert.Message = alert.Message.Length > 512 ? alert.Message[..512] : alert.Message;
+                }
                 return new ThresholdEvaluator.Change(alert, Opened: true, Resolved: false);
             }
 
@@ -73,7 +81,8 @@ public sealed class AnomalyEvaluator(AppDbContext db, TelemetryQueries telemetry
     public async Task<IReadOnlyList<ThresholdEvaluator.Change>> EvaluateAsync(ValidatedAiResult result, CancellationToken cancellationToken)
     {
         var findings = result.Results.Where(f => f.Kind == AiFinding.Anomaly).ToList();
-        if (findings.Count == 0 || !await db.Devices.AnyAsync(d => d.Id == result.DeviceId, cancellationToken))
+        if (findings.Count == 0 || result.Model.StartsWith(Escalation.ModelPrefix, StringComparison.Ordinal)
+            || !await db.Devices.AnyAsync(d => d.Id == result.DeviceId, cancellationToken))
         {
             return [];
         }
@@ -85,15 +94,28 @@ public sealed class AnomalyEvaluator(AppDbContext db, TelemetryQueries telemetry
                 && a.Status != AlertStatus.Resolved && sensors.Contains(a.Sensor))
             .ToListAsync(cancellationToken);
 
+        var settings = await llm.SettingsAsync(cancellationToken);
         var changes = new List<ThresholdEvaluator.Change>();
-        foreach (var finding in findings)
+        foreach (var found in findings)
         {
+            var finding = found;
             if (!readings.TryGetValue(finding.Sensor, out var reading))
             {
                 logger.LogWarning("No reading of {Device}/{Sensor} at {Time} for an AI result", result.DeviceId, finding.Sensor, result.Timestamp);
                 continue;
             }
-            var change = Step(active.FirstOrDefault(a => a.Sensor == finding.Sensor), result, finding, reading);
+            string? note = null;
+            if (Escalation.Applies(settings, result.Model, finding))
+            {
+                var recent = await telemetry.SeriesAsync(result.DeviceId, result.Timestamp.AddMinutes(-30), result.Timestamp.AddSeconds(1), finding.Sensor);
+                (var decided, note) = await escalation.DecideAsync(settings, result, finding, reading, recent.Series.FirstOrDefault()?.Points ?? [], cancellationToken);
+                if (decided is null)
+                {
+                    continue;
+                }
+                finding = decided;
+            }
+            var change = Step(active.FirstOrDefault(a => a.Sensor == finding.Sensor), result, finding, reading, note);
             if (change is null)
             {
                 continue;

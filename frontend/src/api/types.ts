@@ -219,6 +219,8 @@ export interface AiSettings {
   maxTokensPerDay: number
   inputPricePerMTokUsd: number
   outputPricePerMTokUsd: number
+  /** Without an LLM decision (limit, error): keep the ML verdict, or skip the finding. */
+  escalationFallback: 'ml' | 'skip'
   apiKey: { hint: string; updatedAt: string } | null
   updatedAt: string
 }
