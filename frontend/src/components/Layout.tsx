@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthContext'
 import { useLive } from '../live/LiveTelemetry'
 import { useStoredString, useTheme, type Theme } from '../lib/hooks'
 import { useAlerts } from '../lib/queries'
+import { AgentPanel } from './AgentPanel'
 import { CommandPalette } from './CommandPalette'
 import { Icon, type IconName } from './Icon'
 
@@ -57,6 +58,7 @@ export function Layout() {
   const [collapsed, setCollapsed] = useStoredString<'0' | '1'>('enviromapper.sidebar', '0')
   const [drawer, setDrawer] = useState(false)
   const [palette, setPalette] = useState(false)
+  const [agent, setAgent] = useState(false)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -78,12 +80,16 @@ export function Layout() {
           <BrandMark />
           EnviroMapper
         </NavLink>
+        <button className="btn btn-ghost btn-icon" aria-label="Asystent AI" onClick={() => setAgent(true)}>
+          <Icon name="sparkle" />
+        </button>
         <button className="btn btn-ghost btn-icon" aria-label="Szukaj" onClick={() => setPalette(true)}>
           <Icon name="search" />
         </button>
       </header>
       {drawer && <div className="backdrop backdrop-dim drawer-backdrop" onClick={() => setDrawer(false)} />}
       {palette && <CommandPalette onClose={() => setPalette(false)} setTheme={setTheme} />}
+      {agent && <AgentPanel onClose={() => setAgent(false)} />}
       {/* The phone drawer closes once a link in it is followed. */}
       <aside
         className="sidebar"
@@ -117,6 +123,10 @@ export function Layout() {
           <NavItem to="/dashboards" icon="layout" label="Dashboardy" />
           <NavItem to="/alerts" icon="bell" label="Alerty" badge={active?.length} />
           <NavItem to="/reports" icon="report" label="Raporty" />
+          <button className="nav-item" onClick={() => setAgent(true)} title="Asystent AI">
+            <Icon name="sparkle" />
+            <span className="nav-label">Asystent AI</span>
+          </button>
           {user?.role === 'Admin' && (
             <>
               <span className="nav-section nav-label">Administracja</span>

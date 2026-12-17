@@ -275,3 +275,31 @@ export interface SettingsAuditEntry {
   area: string
   change: string
 }
+
+/** One step of the agent, streamed by POST /agent/messages and /agent/conversations/{id}/confirm. */
+export interface AgentEvent {
+  type: 'conversation' | 'text' | 'action' | 'confirm' | 'error' | 'done'
+  text?: string | null
+  tool?: string | null
+  ok?: boolean | null
+  input?: Record<string, unknown> | null
+}
+
+export interface AgentConversation {
+  id: string
+  title: string
+  updatedAt: string
+}
+
+export interface AgentEntry {
+  role: 'user' | 'assistant' | 'action'
+  text: string
+  tool?: string | null
+}
+
+export interface AgentConversationDetail {
+  id: string
+  title: string
+  entries: AgentEntry[]
+  pending: AgentEvent | null
+}
