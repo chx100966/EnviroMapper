@@ -101,6 +101,23 @@ BROKER_URL=amqp://services:<BROKER_SERVICES_PASSWORD>@localhost:5672/%2F python 
 python -m ml.tracking     # the runs so far
 ```
 
+### Training sets
+
+`python -m ml.dataset` writes one labelled set per mode to `data/processed/<mode>.npz`
+(git-ignored, regenerated the same from fixed seeds; training generates it when missing): 21 days
+of readings every 15 s from the simulator's sensor models, with four kinds of anomaly injected per
+sensor and labelled per reading ([dataset.py](ml/dataset.py)):
+
+| Kind | What happens | Real-world cause |
+|---|---|---|
+| spike | one reading 3–8 spreads off | glitch |
+| drift | ramp to 3–6 spreads off over 30–120 min | calibration loss, clogging |
+| stuck | reading frozen for 20–60 min | hung sensor |
+| noise | extra noise of 0.5–1.5 spreads for 10–30 min | loose contact, interference |
+
+About 4 episodes per sensor and day, an hour apart at least; ~10 % of the readings are anomalous.
+The first 70 % of the time trains, the last 30 % tests (no shuffling: it is a time series).
+
 ## Tests
 
 ```bash
