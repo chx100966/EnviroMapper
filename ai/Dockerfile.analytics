@@ -1,9 +1,21 @@
 # Analytics service: anomaly verdicts and forecasts for the validated telemetry (analytics/).
+# The models are trained here, at build time (~30 s, deterministic seeds), so no model files live in
+# git and the image always matches the scikit-learn version that serves them.
+FROM python:3.13-slim AS train
+WORKDIR /app
+COPY requirements.txt requirements-ml.txt ./
+RUN pip install --no-cache-dir -r requirements.txt -r requirements-ml.txt
+COPY simulators/ simulators/
+COPY ml/ ml/
+RUN python -m ml.train
+
 FROM python:3.13-slim
 WORKDIR /app
-COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt
+COPY requirements.txt requirements-ml.txt ./
+RUN pip install --no-cache-dir -r requirements.txt -r requirements-ml.txt
 COPY analytics/ analytics/
+COPY ml/ ml/
+COPY --from=train /app/models/ models/
 USER nobody
 # BROKER_URL comes from the environment (amqp://services:<password>@broker:5672/%2F).
 ENTRYPOINT ["python", "-m", "analytics.service"]

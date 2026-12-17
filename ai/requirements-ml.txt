@@ -1,6 +1,6 @@
 # Training and serving the ML models (ml/, analytics/). scikit-learn, not PyTorch: the inputs are a
 # few dozen tabular features per reading, where gradient-boosted trees are the stronger and far
-# lighter choice (no GPU, a ~100 MB image instead of ~1 GB).
+# lighter choice (no GPU, CPU-only wheels, fast training at image build).
 numpy>=2.1,<3
 scikit-learn>=1.6,<2
 joblib>=1.4
