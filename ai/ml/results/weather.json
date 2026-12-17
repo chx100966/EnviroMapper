@@ -1,4 +1,84 @@
 {
+  "anomaly": {
+    "temperature": {
+      "params": {
+        "learning_rate": 0.05,
+        "max_leaf_nodes": 31
+      },
+      "cv_f1": 0.5891450871264698,
+      "precision": 0.9304694419840567,
+      "recall": 0.7503571428571428,
+      "f1": 0.8307631474891262,
+      "recall_spike": 0.8888888888888888,
+      "recall_drift": 0.6155632984901278,
+      "recall_stuck": 0.9637526652452025,
+      "recall_noise": 0.9847328244274809,
+      "roc_auc": 0.9510146864975089,
+      "average_precision": 0.8689844143592832,
+      "confusion": [
+        [
+          33331,
+          157
+        ],
+        [
+          699,
+          2101
+        ]
+      ]
+    },
+    "pressure": {
+      "params": {
+        "learning_rate": 0.1,
+        "max_leaf_nodes": 15
+      },
+      "cv_f1": 0.765159823291525,
+      "precision": 0.9173086800205444,
+      "recall": 0.9439746300211417,
+      "f1": 0.9304506381870279,
+      "recall_spike": 0.6,
+      "recall_drift": 0.8478260869565217,
+      "recall_stuck": 0.9615040286481648,
+      "recall_noise": 0.9518518518518518,
+      "roc_auc": 0.9924067452653795,
+      "average_precision": 0.9738730178626089,
+      "confusion": [
+        [
+          34235,
+          161
+        ],
+        [
+          106,
+          1786
+        ]
+      ]
+    },
+    "wind_speed": {
+      "params": {
+        "learning_rate": 0.1,
+        "max_leaf_nodes": 31
+      },
+      "cv_f1": 0.5736597180978079,
+      "precision": 0.7437027707808564,
+      "recall": 0.6065742167437083,
+      "f1": 0.6681753889674682,
+      "recall_spike": 0.9090909090909091,
+      "recall_drift": 0.28311425682507585,
+      "recall_stuck": 0.9572446555819477,
+      "recall_noise": 0.9277566539923955,
+      "roc_auc": 0.8302163950494577,
+      "average_precision": 0.668690936395941,
+      "confusion": [
+        [
+          33934,
+          407
+        ],
+        [
+          766,
+          1181
+        ]
+      ]
+    }
+  },
   "forecast": {
     "temperature": {
       "params": {
