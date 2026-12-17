@@ -85,6 +85,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.Property(x => x.EscalationModel).HasMaxLength(64);
             e.Property(x => x.AgentModel).HasMaxLength(64);
             e.Property(x => x.MonthlyBudgetUsd).HasPrecision(12, 2);
+            e.Property(x => x.InputPricePerMTokUsd).HasPrecision(12, 4);
+            e.Property(x => x.OutputPricePerMTokUsd).HasPrecision(12, 4);
         });
 
         model.Entity<SettingsAudit>(e =>
@@ -103,6 +105,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.Property(x => x.Provider).HasMaxLength(32);
             e.Property(x => x.Model).HasMaxLength(64);
             e.Property(x => x.Error).HasMaxLength(512);
+            e.Property(x => x.Subject).HasMaxLength(200);
+            e.Property(x => x.CostUsd).HasPrecision(12, 6);
+            e.HasIndex(x => new { x.Purpose, x.Subject, x.At });
         });
     }
 }

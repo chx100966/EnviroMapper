@@ -29,20 +29,55 @@ public sealed class LlmService(AppDbContext db, SecretStore secrets, IHttpClient
     public async Task<AiSettings> SettingsAsync(CancellationToken cancellationToken) =>
         await db.AiSettings.AsNoTracking().FirstOrDefaultAsync(cancellationToken) ?? new AiSettings();
 
-    public async Task<LlmResponse> CompleteAsync(string purpose, LlmRequest request, Guid? userId, CancellationToken cancellationToken)
+    public async Task<UsageCounts> CountAsync(Guid? userId, string? subject, int cooldownMinutes, CancellationToken cancellationToken)
+    {
+        var now = time.GetUtcNow();
+        var day = now.AddDays(-1);
+        var month = new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, TimeSpan.Zero);
+        var since = month < day ? month : day;
+        var rows = await db.LlmUsage.AsNoTracking().Where(u => u.At >= since)
+            .Select(u => new { u.At, u.Purpose, u.UserId, u.Subject, u.InputTokens, u.OutputTokens, u.CostUsd })
+            .ToListAsync(cancellationToken);
+        // shortcut: counts in memory from at most a month of rows; fine at thousands of calls a day,
+        // move to SQL aggregates if usage grows to millions.
+        var escalation = rows.Where(r => r.Purpose == LlmPurpose.Escalation).ToList();
+        var agent = rows.Where(r => r.Purpose == LlmPurpose.Agent).ToList();
+        return new UsageCounts(
+            escalation.Count(r => r.At >= now.AddMinutes(-1)),
+            escalation.Count(r => r.At >= now.AddHours(-1)),
+            escalation.Count(r => r.At >= day),
+            subject is not null && cooldownMinutes > 0 && escalation.Any(r => r.Subject == subject && r.At >= now.AddMinutes(-cooldownMinutes)),
+            agent.Count(r => r.At >= now.AddHours(-1)),
+            agent.Count(r => r.UserId == userId && r.At >= day),
+            rows.Where(r => r.At >= day).Sum(r => (long)r.InputTokens + r.OutputTokens),
+            rows.Where(r => r.At >= month).Sum(r => r.CostUsd));
+    }
+
+    /// <summary>
+    /// Calls the provider unless a limit of the AI settings forbids it (LlmLimitException). The test
+    /// call is exempt. <paramref name="subject"/> ("device/sensor") keys the escalation cooldown.
+    /// </summary>
+    public async Task<LlmResponse> CompleteAsync(string purpose, LlmRequest request, Guid? userId, CancellationToken cancellationToken, string? subject = null)
     {
         var settings = await SettingsAsync(cancellationToken);
+        if (purpose != LlmPurpose.Test
+            && LlmLimits.Refusal(settings, purpose, await CountAsync(userId, subject, settings.EscalationCooldownMinutes, cancellationToken)) is { } refusal)
+        {
+            logger.LogWarning("LLM call ({Purpose}) refused: {Reason}", purpose, refusal);
+            throw new LlmLimitException(refusal);
+        }
         var client = ClientFor(settings.Provider, httpFactory.CreateClient(HttpClientName))
             ?? throw new LlmException("AI jest wyłączone: nie wybrano providera.");
         var key = await secrets.GetAsync(SecretStore.AiApiKey) ?? throw new LlmException("Brak klucza API providera.");
 
-        var usage = new LlmUsage { At = time.GetUtcNow(), Purpose = purpose, UserId = userId, Provider = settings.Provider, Model = request.Model };
+        var usage = new LlmUsage { At = time.GetUtcNow(), Purpose = purpose, UserId = userId, Provider = settings.Provider, Model = request.Model, Subject = subject };
         var watch = Stopwatch.StartNew();
         try
         {
             var response = await client.CompleteAsync(request, key, cancellationToken);
             usage.InputTokens = response.InputTokens;
             usage.OutputTokens = response.OutputTokens;
+            usage.CostUsd = LlmLimits.Cost(settings, response.InputTokens, response.OutputTokens);
             return response;
         }
         catch (LlmException e)

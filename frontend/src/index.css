@@ -1900,3 +1900,11 @@ label.chip:focus-within {
     gap: 0.1rem;
   }
 }
+
+.usage-limits {
+  margin: 0 0 1rem;
+  padding-left: 1.1rem;
+  display: grid;
+  gap: 0.2rem;
+  font-size: 0.86rem;
+}

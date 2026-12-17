@@ -9,12 +9,26 @@ namespace EnviroMapper.Api.Endpoints;
 
 public sealed record AiSettingsRequest(
     string Provider, string EscalationModel, string AgentModel, bool EscalationEnabled, bool AgentEnabled,
-    double UncertaintyMin, double UncertaintyMax, int MaxCallsPerHour, int MaxCallsPerDay, decimal MonthlyBudgetUsd);
+    double UncertaintyMin, double UncertaintyMax, int MaxCallsPerHour, int MaxCallsPerDay, decimal MonthlyBudgetUsd,
+    int MaxCallsPerMinute = 10, int EscalationCooldownMinutes = 10, int AgentMaxCallsPerHour = 120,
+    int AgentMaxCallsPerUserPerDay = 200, int MaxTokensPerDay = 2_000_000,
+    decimal InputPricePerMTokUsd = 0.10m, decimal OutputPricePerMTokUsd = 0.50m);
 
 public sealed record AiSettingsDto(
     string Provider, string EscalationModel, string AgentModel, bool EscalationEnabled, bool AgentEnabled,
     double UncertaintyMin, double UncertaintyMax, int MaxCallsPerHour, int MaxCallsPerDay, decimal MonthlyBudgetUsd,
+    int MaxCallsPerMinute, int EscalationCooldownMinutes, int AgentMaxCallsPerHour, int AgentMaxCallsPerUserPerDay,
+    int MaxTokensPerDay, decimal InputPricePerMTokUsd, decimal OutputPricePerMTokUsd,
     SecretInfo? ApiKey, DateTimeOffset UpdatedAt);
+
+public sealed record UsageTotals(int Calls, int Errors, long InputTokens, long OutputTokens, decimal CostUsd);
+
+public sealed record UsageCallDto(DateTimeOffset At, string Purpose, string? User, string Model, int InputTokens, int OutputTokens, decimal CostUsd, int DurationMs, string? Error);
+
+/// <summary>GET /settings/ai/usage: totals per purpose for the last 24 h and this month, what the limits allow, and the latest calls.</summary>
+public sealed record AiUsageDto(
+    Dictionary<string, UsageTotals> Day, Dictionary<string, UsageTotals> Month, UsageCounts Used, string? EscalationRefusal,
+    IReadOnlyList<UsageCallDto> Recent);
 
 public sealed record ApiKeyRequest(string ApiKey);
 
@@ -64,6 +78,22 @@ public static partial class AiSettingsRules
         {
             errors["monthlyBudgetUsd"] = ["Budżet miesięczny: od 0 do 100 000 USD."];
         }
+        void Range(string field, long value, long max, string label)
+        {
+            if (value < 0 || value > max)
+            {
+                errors[field] = [$"{label}: od 0 do {max}."];
+            }
+        }
+        Range("maxCallsPerMinute", r.MaxCallsPerMinute, 1_000, "Limit na minutę");
+        Range("escalationCooldownMinutes", r.EscalationCooldownMinutes, 1_440, "Odstęp eskalacji (min)");
+        Range("agentMaxCallsPerHour", r.AgentMaxCallsPerHour, 10_000, "Limit agenta na godzinę");
+        Range("agentMaxCallsPerUserPerDay", r.AgentMaxCallsPerUserPerDay, 10_000, "Limit agenta na użytkownika");
+        Range("maxTokensPerDay", r.MaxTokensPerDay, 1_000_000_000, "Tokeny na dobę");
+        if (r.InputPricePerMTokUsd is < 0 or > 1_000 || r.OutputPricePerMTokUsd is < 0 or > 1_000)
+        {
+            errors["outputPricePerMTokUsd"] = ["Ceny za milion tokenów: od 0 do 1000 USD."];
+        }
         if ((r.EscalationEnabled || r.AgentEnabled) && !hasKey)
         {
             errors["apiKey"] = ["Najpierw zapisz klucz API providera."];
@@ -101,6 +131,13 @@ public static class SettingsEndpoints
             s.MaxCallsPerHour = request.MaxCallsPerHour;
             s.MaxCallsPerDay = request.MaxCallsPerDay;
             s.MonthlyBudgetUsd = request.MonthlyBudgetUsd;
+            s.MaxCallsPerMinute = request.MaxCallsPerMinute;
+            s.EscalationCooldownMinutes = request.EscalationCooldownMinutes;
+            s.AgentMaxCallsPerHour = request.AgentMaxCallsPerHour;
+            s.AgentMaxCallsPerUserPerDay = request.AgentMaxCallsPerUserPerDay;
+            s.MaxTokensPerDay = request.MaxTokensPerDay;
+            s.InputPricePerMTokUsd = request.InputPricePerMTokUsd;
+            s.OutputPricePerMTokUsd = request.OutputPricePerMTokUsd;
             s.UpdatedAt = time.GetUtcNow();
             s.UpdatedBy = http.User.UserId();
             if (changes.Count > 0)
@@ -157,6 +194,25 @@ public static class SettingsEndpoints
             }
         });
 
+        settings.MapGet("/ai/usage", async (AppDbContext db, LlmService llm, TimeProvider time, CancellationToken ct) =>
+        {
+            var now = time.GetUtcNow();
+            var month = new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, TimeSpan.Zero);
+            var since = month < now.AddDays(-1) ? month : now.AddDays(-1);
+            var rows = await db.LlmUsage.AsNoTracking().Where(u => u.At >= since).ToListAsync(ct);
+            Dictionary<string, UsageTotals> Totals(DateTimeOffset from) => rows.Where(r => r.At >= from).GroupBy(r => r.Purpose)
+                .ToDictionary(g => g.Key, g => new UsageTotals(g.Count(), g.Count(r => r.Error != null),
+                    g.Sum(r => (long)r.InputTokens), g.Sum(r => (long)r.OutputTokens), g.Sum(r => r.CostUsd)));
+            var settings = await llm.SettingsAsync(ct);
+            var used = await llm.CountAsync(null, null, 0, ct);
+            var recent = await db.LlmUsage.AsNoTracking().OrderByDescending(u => u.Id).Take(20)
+                .GroupJoin(db.Users, u => u.UserId, x => x.Id, (u, users) => new { u, users })
+                .SelectMany(x => x.users.DefaultIfEmpty(), (x, user) => new UsageCallDto(x.u.At, x.u.Purpose, user == null ? null : user.DisplayName,
+                    x.u.Model, x.u.InputTokens, x.u.OutputTokens, x.u.CostUsd, x.u.DurationMs, x.u.Error))
+                .ToListAsync(ct);
+            return new AiUsageDto(Totals(now.AddDays(-1)), Totals(month), used, LlmLimits.Refusal(settings, LlmPurpose.Escalation, used), recent);
+        });
+
         settings.MapGet("/audit", async (string? area, AppDbContext db) =>
             await db.SettingsAudit
                 .Where(a => area == null || a.Area == area)
@@ -203,6 +259,13 @@ public static class SettingsEndpoints
         Check("limit/h", s.MaxCallsPerHour, r.MaxCallsPerHour);
         Check("limit/dobę", s.MaxCallsPerDay, r.MaxCallsPerDay);
         Check("budżet USD", s.MonthlyBudgetUsd, r.MonthlyBudgetUsd);
+        Check("limit/min", s.MaxCallsPerMinute, r.MaxCallsPerMinute);
+        Check("odstęp eskalacji (min)", s.EscalationCooldownMinutes, r.EscalationCooldownMinutes);
+        Check("agent limit/h", s.AgentMaxCallsPerHour, r.AgentMaxCallsPerHour);
+        Check("agent limit/użytkownika/dobę", s.AgentMaxCallsPerUserPerDay, r.AgentMaxCallsPerUserPerDay);
+        Check("tokeny/dobę", s.MaxTokensPerDay, r.MaxTokensPerDay);
+        Check("cena wejścia USD/1M", s.InputPricePerMTokUsd, r.InputPricePerMTokUsd);
+        Check("cena wyjścia USD/1M", s.OutputPricePerMTokUsd, r.OutputPricePerMTokUsd);
         return changes;
     }
 
@@ -210,5 +273,7 @@ public static class SettingsEndpoints
 
     private static AiSettingsDto ToDto(AiSettings s, SecretInfo? key) => new(
         s.Provider, s.EscalationModel, s.AgentModel, s.EscalationEnabled, s.AgentEnabled,
-        s.UncertaintyMin, s.UncertaintyMax, s.MaxCallsPerHour, s.MaxCallsPerDay, s.MonthlyBudgetUsd, key, s.UpdatedAt);
+        s.UncertaintyMin, s.UncertaintyMax, s.MaxCallsPerHour, s.MaxCallsPerDay, s.MonthlyBudgetUsd,
+        s.MaxCallsPerMinute, s.EscalationCooldownMinutes, s.AgentMaxCallsPerHour, s.AgentMaxCallsPerUserPerDay,
+        s.MaxTokensPerDay, s.InputPricePerMTokUsd, s.OutputPricePerMTokUsd, key, s.UpdatedAt);
 }

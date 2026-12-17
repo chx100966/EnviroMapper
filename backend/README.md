@@ -65,6 +65,7 @@ The OpenAPI document is at `/api/openapi/v1.json` in the Development environment
 | `GET /api/reports/{mode}?from&to` | signed in | report of one mode (default last 7 days, ≤ 366): per device and per sensor count/mean/min/max, alerts that started in the period by source (`threshold`/`ai`) and still open, plus the same for the whole mode |
 | `GET/POST /api/dashboards`, `GET/PUT/DELETE /api/dashboards/{id}` | signed in | dashboards saved on the server: `{name, description, shared, definition: {panels: [...]}}` (≤ 50 panels, ≤ 64 KiB). Private to the owner unless `shared`; others' private ones are 404; only the owner or an admin changes one |
 | `GET/PUT /api/settings/ai`, `PUT/DELETE /api/settings/ai/key`, `GET /api/settings/audit` | admin | AI settings: provider, models for ML escalation and the agent, uncertainty band, call limits, monthly budget. The API key is stored encrypted in the database (Data Protection, key ring in table `data_protection_keys`), never in env; reads return only its mask. Changes are audited without secret values |
+| `GET /api/settings/ai/usage` | admin | LLM calls, errors, tokens and estimated cost per purpose (`escalation`, `agent`, `test`) for 24 h and the month, what the limits have used, whether escalation is paused and why, the 20 latest calls |
 | `POST /api/settings/ai/test` | admin | one tiny request with the saved provider, key and escalation model: `ok`, `latencyMs`, `reply` or a readable `error` |
 | `GET /api/health` | anyone | both databases reachable |
 | `/api/hubs/telemetry` | signed in | SignalR: `reading` and `alert` events |
@@ -80,7 +81,14 @@ with two adapters — `AnthropicClient` (Messages API, `anthropic-version: 2026-
 `OpenAiCompatibleClient` (Chat Completions format), which covers OpenAI, OpenRouter and Google AI
 (Gemini's OpenAI-compatible endpoint). `LlmService` picks the adapter from the AI settings, takes the
 key from the secret store (never env), and records every call in `llm_usage` (purpose, user,
-tokens, duration, error with the key scrubbed out).
+tokens, estimated cost, duration, error with the key scrubbed out).
+
+**Limits** (`LlmLimits`, set in the AI settings, 0 = none): escalation calls per minute/hour/day
+and at most one per device and sensor within a cooldown; agent calls per hour (everyone) and per
+user per day; tokens per 24 h and a monthly cost budget for everything (cost = tokens × the
+per-million prices entered in the settings). Counts come from `llm_usage`, so they hold across
+API instances. A refused call sends nothing, raises `LlmLimitException` with the reason for the
+UI and is logged; the connection test is exempt.
 
 An AI alert (`source: ai`, `kind: anomaly`) follows the same episode rule on the AI results
 (`ai.validated`, [schemas/ai](../schemas/ai/README.md)) of registered devices: the first `isAnomaly: true`

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError } from '../api/client'
-import type { AiProvider, AiSettings, ConnectionTest, SettingsAuditEntry } from '../api/types'
+import type { AiProvider, AiSettings, AiUsage, ConnectionTest, SettingsAuditEntry } from '../api/types'
 import { ErrorBox, Field } from '../components/Field'
 import { formatAgo, formatDateTime } from '../lib/format'
 
@@ -76,13 +76,7 @@ export function AdminAiPage() {
           <SettingsForm key={data.updatedAt} settings={data} />
         </>
       )}
-      <section className="card settings-card">
-        <h2>Zużycie</h2>
-        <p className="muted">
-          Brak wywołań modelu. Liczba zapytań, tokeny i szacowany koszt (dziś i w tym miesiącu) pojawią się tu, gdy
-          eskalacja z ML zacznie wysyłać zapytania.
-        </p>
-      </section>
+      {data && <UsageCard settings={data} />}
       <section className="card settings-card">
         <h2>Historia zmian</h2>
         {audit.data?.length ? (
@@ -250,7 +244,105 @@ const formOf = (s: AiSettings): Form => ({
   maxCallsPerHour: s.maxCallsPerHour,
   maxCallsPerDay: s.maxCallsPerDay,
   monthlyBudgetUsd: s.monthlyBudgetUsd,
+  maxCallsPerMinute: s.maxCallsPerMinute,
+  escalationCooldownMinutes: s.escalationCooldownMinutes,
+  agentMaxCallsPerHour: s.agentMaxCallsPerHour,
+  agentMaxCallsPerUserPerDay: s.agentMaxCallsPerUserPerDay,
+  maxTokensPerDay: s.maxTokensPerDay,
+  inputPricePerMTokUsd: s.inputPricePerMTokUsd,
+  outputPricePerMTokUsd: s.outputPricePerMTokUsd,
 })
+
+const PURPOSES: Record<string, string> = { escalation: 'Eskalacja', agent: 'Agent', test: 'Test połączenia' }
+const usd = (v: number) => `${v.toLocaleString('pl-PL', { maximumFractionDigits: 4 })} USD`
+const of = (used: number, limit: number) => (limit > 0 ? `${used} / ${limit}` : `${used} (bez limitu)`)
+
+/** Calls, tokens and estimated cost per purpose, what the limits allow, and the latest calls. */
+function UsageCard({ settings }: { settings: AiSettings }) {
+  const { data, error } = useQuery({
+    queryKey: ['settings', 'usage'],
+    queryFn: () => api<AiUsage>('/settings/ai/usage'),
+    refetchInterval: 30_000,
+  })
+  const rows = data ? Object.keys(PURPOSES).filter((p) => data.month[p]) : []
+  return (
+    <section className="card settings-card">
+      <h2>Zużycie</h2>
+      <ErrorBox error={error} />
+      {data && (
+        <>
+          {data.escalationRefusal && (
+            <p className="field-error" role="status">
+              Eskalacja wstrzymana: {data.escalationRefusal}
+            </p>
+          )}
+          <ul className="usage-limits">
+            <li>Eskalacja w ostatniej minucie: {of(data.used.escalationLastMinute, settings.maxCallsPerMinute)}</li>
+            <li>Eskalacja w ostatniej godzinie: {of(data.used.escalationLastHour, settings.maxCallsPerHour)}</li>
+            <li>Eskalacja w ostatniej dobie: {of(data.used.escalationLastDay, settings.maxCallsPerDay)}</li>
+            <li>Agent w ostatniej godzinie: {of(data.used.agentLastHour, settings.agentMaxCallsPerHour)}</li>
+            <li>Tokeny w ostatniej dobie: {of(data.used.tokensLastDay, settings.maxTokensPerDay)}</li>
+            <li>
+              Koszt w tym miesiącu: {usd(data.used.costThisMonth)}
+              {settings.monthlyBudgetUsd > 0 && ` z ${usd(settings.monthlyBudgetUsd)}`}
+            </li>
+          </ul>
+          {rows.length ? (
+            <div className="table-scroll">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Cel</th>
+                    <th>Zapytania (24 h / miesiąc)</th>
+                    <th>Błędy (miesiąc)</th>
+                    <th>Tokeny we / wy (miesiąc)</th>
+                    <th>Koszt (miesiąc)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((p) => (
+                    <tr key={p}>
+                      <td>{PURPOSES[p]}</td>
+                      <td>
+                        {data.day[p]?.calls ?? 0} / {data.month[p].calls}
+                      </td>
+                      <td>{data.month[p].errors}</td>
+                      <td>
+                        {data.month[p].inputTokens} / {data.month[p].outputTokens}
+                      </td>
+                      <td>{usd(data.month[p].costUsd)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="muted">W tym miesiącu nie było wywołań modelu.</p>
+          )}
+          {data.recent.length > 0 && (
+            <>
+              <h3>Ostatnie wywołania</h3>
+              <ul className="audit-list">
+                {data.recent.map((c) => (
+                  <li key={`${c.at}-${c.purpose}-${c.durationMs}`}>
+                    <span className="muted small nowrap">{formatDateTime(c.at)}</span>
+                    <span>
+                      {PURPOSES[c.purpose] ?? c.purpose}
+                      {c.user && ` · ${c.user}`} · {c.model}
+                    </span>
+                    <span className={c.error ? 'field-error' : undefined}>
+                      {c.error ?? `${c.inputTokens}+${c.outputTokens} tok., ${usd(c.costUsd)}, ${c.durationMs} ms`}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </>
+      )}
+    </section>
+  )
+}
 
 function SettingsForm({ settings }: { settings: AiSettings }) {
   const queryClient = useQueryClient()
@@ -356,7 +448,17 @@ function SettingsForm({ settings }: { settings: AiSettings }) {
       </div>
 
       <h3>Limity</h3>
+      <p className="muted small">0 = bez limitu. Liczniki są w bazie, więc obejmują wszystkie instancje API.</p>
+      <h4>Eskalacja</h4>
       <div className="settings-grid">
+        <Field label="Zapytań na minutę" error={err('maxCallsPerMinute')}>
+          <input
+            type="number"
+            min={0}
+            value={form.maxCallsPerMinute}
+            onChange={(e) => set('maxCallsPerMinute', num(e.target.value))}
+          />
+        </Field>
         <Field label="Zapytań na godzinę" error={err('maxCallsPerHour')}>
           <input
             type="number"
@@ -374,6 +476,52 @@ function SettingsForm({ settings }: { settings: AiSettings }) {
           />
         </Field>
         <Field
+          label="Odstęp dla czujnika (min)"
+          error={err('escalationCooldownMinutes')}
+          hint="Najwyżej jedno zapytanie o ten sam czujnik w tym czasie."
+        >
+          <input
+            type="number"
+            min={0}
+            value={form.escalationCooldownMinutes}
+            onChange={(e) => set('escalationCooldownMinutes', num(e.target.value))}
+          />
+        </Field>
+      </div>
+      <h4>Agent</h4>
+      <div className="settings-grid">
+        <Field
+          label="Zapytań na godzinę (wszyscy)"
+          error={err('agentMaxCallsPerHour')}
+          hint="Każdy krok rozmowy to jedno zapytanie."
+        >
+          <input
+            type="number"
+            min={0}
+            value={form.agentMaxCallsPerHour}
+            onChange={(e) => set('agentMaxCallsPerHour', num(e.target.value))}
+          />
+        </Field>
+        <Field label="Zapytań na użytkownika na dobę" error={err('agentMaxCallsPerUserPerDay')}>
+          <input
+            type="number"
+            min={0}
+            value={form.agentMaxCallsPerUserPerDay}
+            onChange={(e) => set('agentMaxCallsPerUserPerDay', num(e.target.value))}
+          />
+        </Field>
+      </div>
+      <h4>Budżet</h4>
+      <div className="settings-grid">
+        <Field label="Tokenów na dobę" error={err('maxTokensPerDay')}>
+          <input
+            type="number"
+            min={0}
+            value={form.maxTokensPerDay}
+            onChange={(e) => set('maxTokensPerDay', num(e.target.value))}
+          />
+        </Field>
+        <Field
           label="Budżet miesięczny (USD)"
           error={err('monthlyBudgetUsd')}
           hint="Po przekroczeniu AI się wstrzymuje."
@@ -384,6 +532,28 @@ function SettingsForm({ settings }: { settings: AiSettings }) {
             step={1}
             value={form.monthlyBudgetUsd}
             onChange={(e) => set('monthlyBudgetUsd', num(e.target.value))}
+          />
+        </Field>
+        <Field
+          label="Cena wejścia (USD / 1M tokenów)"
+          error={err('inputPricePerMTokUsd')}
+          hint="Z cennika providera, do szacowania kosztu."
+        >
+          <input
+            type="number"
+            min={0}
+            step={0.01}
+            value={form.inputPricePerMTokUsd}
+            onChange={(e) => set('inputPricePerMTokUsd', num(e.target.value))}
+          />
+        </Field>
+        <Field label="Cena wyjścia (USD / 1M tokenów)" error={err('outputPricePerMTokUsd')}>
+          <input
+            type="number"
+            min={0}
+            step={0.01}
+            value={form.outputPricePerMTokUsd}
+            onChange={(e) => set('outputPricePerMTokUsd', num(e.target.value))}
           />
         </Field>
       </div>

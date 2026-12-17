@@ -148,9 +148,22 @@ public sealed class AiSettings
     /// <summary>ML anomaly scores in [UncertaintyMin, UncertaintyMax] go to the LLM.</summary>
     public double UncertaintyMin { get; set; } = 0.4;
     public double UncertaintyMax { get; set; } = 0.7;
+    // Limits (Llm/LlmLimits); 0 = no limit. Escalation calls per minute/hour/day (rolling):
+    public int MaxCallsPerMinute { get; set; } = 10;
     public int MaxCallsPerHour { get; set; } = 60;
     public int MaxCallsPerDay { get; set; } = 500;
+    /// <summary>At most one escalation per device and sensor within this many minutes.</summary>
+    public int EscalationCooldownMinutes { get; set; } = 10;
+    /// <summary>Agent calls (each step of a conversation is one) per hour, all users together.</summary>
+    public int AgentMaxCallsPerHour { get; set; } = 120;
+    public int AgentMaxCallsPerUserPerDay { get; set; } = 200;
+    /// <summary>Input + output tokens of all calls in 24 hours.</summary>
+    public int MaxTokensPerDay { get; set; } = 2_000_000;
+    /// <summary>Hard stop once the calls of this calendar month (UTC) cost this much.</summary>
     public decimal MonthlyBudgetUsd { get; set; } = 10;
+    /// <summary>Provider prices of the models in use, per million tokens, to estimate costs.</summary>
+    public decimal InputPricePerMTokUsd { get; set; } = 0.10m;
+    public decimal OutputPricePerMTokUsd { get; set; } = 0.50m;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
     public Guid? UpdatedBy { get; set; }
 }
@@ -184,6 +197,10 @@ public sealed class LlmUsage
     public int InputTokens { get; set; }
     public int OutputTokens { get; set; }
     public int DurationMs { get; set; }
+    /// <summary>Estimated from the token prices in the AI settings at the time of the call.</summary>
+    public decimal CostUsd { get; set; }
+    /// <summary>What the call was about, e.g. "device/sensor" of an escalation (cooldown).</summary>
+    public string? Subject { get; set; }
     /// <summary>Null when the call succeeded.</summary>
     public string? Error { get; set; }
 }
