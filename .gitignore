@@ -39,6 +39,8 @@ ai/data/processed/*
 ai/models/*.pt
 ai/models/*.pth
 ai/models/*.pkl
+ai/models/*.joblib
+ai/ml/runs.jsonl
 !ai/models/.gitkeep
 
 # ------ Infrastructure / Secrets ---------------------------
