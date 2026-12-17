@@ -12,6 +12,9 @@ namespace EnviroMapper.Api.Alerts;
 
 public sealed record EscalationDecision(bool IsAnomaly, double Confidence, string Reason);
 
+/// <summary>What became of an escalated finding, for its alert: Kind is an EscalationOutcomes value.</summary>
+public sealed record EscalationOutcome(string Kind, string? Model, string Note);
+
 /// <summary>
 /// ML verdicts with an uncertain score (inside the band of the AI settings) go to the LLM, whose
 /// decision replaces the ML verdict for the alert rule; the reason ends up in the alert and e-mail,
@@ -98,10 +101,10 @@ public sealed partial class Escalation(AppDbContext db, LlmService llm, AiResult
     }
 
     /// <summary>
-    /// The finding to apply (the LLM's verdict, or the ML one as fallback) and a note for the alert;
-    /// a null finding means "skip it".
+    /// The finding to apply (the LLM's verdict, or the ML one as fallback) and what happened, for the
+    /// alert; a null finding means "skip it".
     /// </summary>
-    public async Task<(AiFinding? Finding, string? Note)> DecideAsync(
+    public async Task<(AiFinding? Finding, EscalationOutcome? Outcome)> DecideAsync(
         AiSettings settings, ValidatedAiResult result, AiFinding finding, double reading, IReadOnlyList<SeriesPoint> recent, CancellationToken ct)
     {
         string why;
@@ -116,7 +119,7 @@ public sealed partial class Escalation(AppDbContext db, LlmService llm, AiResult
                     result.DeviceId, finding.Sensor, finding.Score, decision.IsAnomaly, decision.Reason);
                 await PublishAsync(settings, result, finding, decision, ct);
                 var note = string.Format(CultureInfo.GetCultureInfo("pl-PL"), "decyzja LLM {0} ({1:0%}): {2}", settings.EscalationModel, decision.Confidence, decision.Reason);
-                return (finding with { IsAnomaly = decision.IsAnomaly }, note);
+                return (finding with { IsAnomaly = decision.IsAnomaly }, new EscalationOutcome(EscalationOutcomes.Llm, settings.EscalationModel, note));
             }
             why = "nieczytelna odpowiedź modelu";
         }
@@ -127,7 +130,7 @@ public sealed partial class Escalation(AppDbContext db, LlmService llm, AiResult
         var keep = settings.EscalationFallback == EscalationFallbacks.KeepMl;
         logger.LogWarning("No LLM decision for {Device}/{Sensor} ({Why}); {Fallback}", result.DeviceId, finding.Sensor, why,
             keep ? "keeping the ML verdict" : "skipping the finding");
-        return keep ? (finding, null) : (null, null);
+        return keep ? (finding, new EscalationOutcome(EscalationOutcomes.Fallback, null, $"bez decyzji LLM ({why}), werdykt ML")) : (null, null);
     }
 
     private async Task PublishAsync(AiSettings settings, ValidatedAiResult result, AiFinding finding, EscalationDecision decision, CancellationToken ct)

@@ -49,9 +49,11 @@ public sealed record AlertDto(
     DateTimeOffset StartedAt,
     DateTimeOffset LastSeenAt,
     DateTimeOffset? ResolvedAt,
-    DateTimeOffset? AcknowledgedAt)
+    DateTimeOffset? AcknowledgedAt,
+    string? Escalation,
+    string? EscalationModel)
 {
     public static AlertDto From(Alert a) => new(
         a.Id, a.DeviceId, a.Sensor, a.Source, a.Status, a.Message, a.Kind, a.Limit, a.PeakValue, a.LastValue,
-        a.StartedAt, a.LastSeenAt, a.ResolvedAt, a.AcknowledgedAt);
+        a.StartedAt, a.LastSeenAt, a.ResolvedAt, a.AcknowledgedAt, a.Escalation, a.EscalationModel);
 }

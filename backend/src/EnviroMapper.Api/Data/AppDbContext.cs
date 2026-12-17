@@ -57,6 +57,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.Property(a => a.Status).HasMaxLength(32);
             e.Property(a => a.Kind).HasMaxLength(16);
             e.Property(a => a.Message).HasMaxLength(512);
+            e.Property(a => a.Escalation).HasMaxLength(16);
+            e.Property(a => a.EscalationModel).HasMaxLength(64);
         });
 
         model.Entity<Dashboard>(e =>

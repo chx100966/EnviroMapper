@@ -8,6 +8,7 @@ import { Icon } from '../components/Icon'
 import { AlertStatusBadge } from '../components/Status'
 import { findSensor, formatDateTime, formatValue } from '../lib/format'
 import { useAlerts, useDevices, useModes } from '../lib/queries'
+import { ALERT_ORIGINS, alertOrigin, originLabel } from '../lib/alertOrigin'
 
 const filters = [
   { key: 'active', label: 'Aktywne' },
@@ -15,8 +16,6 @@ const filters = [
   { key: 'resolved', label: 'Zakończone' },
   { key: 'all', label: 'Wszystkie' },
 ]
-
-const sourceLabel = { threshold: 'Próg', ai: 'AI' }
 
 export function AlertsPage() {
   const [params, setParams] = useSearchParams()
@@ -40,7 +39,7 @@ export function AlertsPage() {
 
   const alerts = all?.filter(
     (a) =>
-      (!source || a.source === source) &&
+      (!source || alertOrigin(a) === source) &&
       (!needle ||
         [a.message, a.sensor, a.deviceId, devices?.find((d) => d.id === a.deviceId)?.name ?? ''].some((v) =>
           v.toLowerCase().includes(needle),
@@ -75,8 +74,11 @@ export function AlertsPage() {
         </select>
         <select aria-label="Źródło" value={source} onChange={(e) => setSource(e.target.value)}>
           <option value="">Każde źródło</option>
-          <option value="threshold">Próg</option>
-          <option value="ai">AI</option>
+          {ALERT_ORIGINS.map((o) => (
+            <option key={o.key} value={o.key} title={o.hint}>
+              {o.label}
+            </option>
+          ))}
         </select>
         <label className="search">
           <Icon name="search" />
@@ -125,7 +127,7 @@ export function AlertsPage() {
                     <Link to={`/devices/${encodeURIComponent(a.deviceId)}`}>{device?.name ?? a.deviceId}</Link>
                   </td>
                   <td>{a.message}</td>
-                  <td>{sourceLabel[a.source]}</td>
+                  <td title={ALERT_ORIGINS.find((o) => o.key === alertOrigin(a))?.hint}>{originLabel(a)}</td>
                   <td className="num">{formatValue(a.peakValue, unit)}</td>
                   <td>{formatDateTime(a.startedAt)}</td>
                   <td>{a.resolvedAt ? formatDateTime(a.resolvedAt) : '—'}</td>

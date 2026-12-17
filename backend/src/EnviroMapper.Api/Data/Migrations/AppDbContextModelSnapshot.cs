@@ -253,6 +253,16 @@ namespace EnviroMapper.Api.Data.Migrations
                         .HasColumnType("character varying(128)")
                         .HasColumnName("device_id");
 
+                    b.Property<string>("Escalation")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("escalation");
+
+                    b.Property<string>("EscalationModel")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("escalation_model");
+
                     b.Property<string>("Kind")
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)")
