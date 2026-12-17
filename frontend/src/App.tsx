@@ -6,6 +6,7 @@ import { LiveTelemetryProvider } from './live/LiveTelemetry'
 import { AccountPage } from './pages/AccountPage'
 import { AdminDevicesPage } from './pages/AdminDevicesPage'
 import { AdminUsersPage } from './pages/AdminUsersPage'
+import { AdminAiPage } from './pages/AdminAiPage'
 import { AlertsPage } from './pages/AlertsPage'
 import { ReportsPage } from './pages/ReportsPage'
 import { DashboardListPage } from './pages/DashboardListPage'
@@ -74,6 +75,14 @@ export default function App() {
           element={
             <AdminOnly>
               <AdminDevicesPage />
+            </AdminOnly>
+          }
+        />
+        <Route
+          path="admin/ai"
+          element={
+            <AdminOnly>
+              <AdminAiPage />
             </AdminOnly>
           }
         />

@@ -36,6 +36,13 @@ export function CommandPalette({ onClose, setTheme }: { onClose: () => void; set
         ? ([
             { id: 'p-devices', label: 'Rejestr urządzeń', icon: 'cpu', keywords: 'admin', run: go('/admin/devices') },
             { id: 'p-users', label: 'Użytkownicy', icon: 'users', keywords: 'admin konta', run: go('/admin/users') },
+            {
+              id: 'p-ai',
+              label: 'Ustawienia AI',
+              icon: 'sparkle',
+              keywords: 'admin llm ml klucz api model claude',
+              run: go('/admin/ai'),
+            },
           ] satisfies Command[])
         : []),
     ]

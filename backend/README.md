@@ -64,6 +64,7 @@ The OpenAPI document is at `/api/openapi/v1.json` in the Development environment
 | `GET /api/alerts?status&deviceId`, `POST /api/alerts/{id}/acknowledge` | signed in | alerts: `active` (default), `open`, `acknowledged`, `resolved`, `all` |
 | `GET /api/reports/{mode}?from&to` | signed in | report of one mode (default last 7 days, ≤ 366): per device and per sensor count/mean/min/max, alerts that started in the period by source (`threshold`/`ai`) and still open, plus the same for the whole mode |
 | `GET/POST /api/dashboards`, `GET/PUT/DELETE /api/dashboards/{id}` | signed in | dashboards saved on the server: `{name, description, shared, definition: {panels: [...]}}` (≤ 50 panels, ≤ 64 KiB). Private to the owner unless `shared`; others' private ones are 404; only the owner or an admin changes one |
+| `GET/PUT /api/settings/ai`, `PUT/DELETE /api/settings/ai/key`, `GET /api/settings/audit` | admin | AI settings: provider, models for ML escalation and the agent, uncertainty band, call limits, monthly budget. The API key is stored encrypted in the database (Data Protection, key ring in table `data_protection_keys`), never in env; reads return only its mask. Changes are audited without secret values |
 | `GET /api/health` | anyone | both databases reachable |
 | `/api/hubs/telemetry` | signed in | SignalR: `reading` and `alert` events |
 
