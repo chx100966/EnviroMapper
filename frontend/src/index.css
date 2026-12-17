@@ -891,6 +891,36 @@ a.stat:hover {
   border-radius: 2px;
   flex: none;
 }
+.panel-ai-count {
+  color: var(--status-critical-text);
+}
+.panel-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding: 0 0.25rem;
+}
+.panel-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.swatch-dashed {
+  display: inline-block;
+  width: 14px;
+  height: 0;
+  border-top: 2px dashed var(--series-2);
+  background: none;
+}
+.legend-anomaly {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--status-critical);
+}
+.tooltip-anomaly {
+  color: var(--status-critical-text);
+}
 .tooltip {
   background: var(--surface-1);
   border: 1px solid var(--border);

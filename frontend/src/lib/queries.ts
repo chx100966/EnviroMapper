@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../api/client'
-import type { Alert, Device, ModeInfo, ReadingsResult } from '../api/types'
-import { resolveRange, type TimeRange } from './timeRange'
+import type { AiResultsResult, Alert, Device, ModeInfo, ReadingsResult } from '../api/types'
+import { aiWindow, resolveRange, type TimeRange } from './timeRange'
 
 export const useModes = () =>
   useQuery({ queryKey: ['modes'], queryFn: () => api<ModeInfo[]>('/meta/modes'), staleTime: Infinity })
@@ -34,5 +34,23 @@ export const readingsQuery = (deviceId: string, range: TimeRange, refetchInterva
   refetchInterval,
   // Only the same device's previous data: never show one device's numbers under another's name.
   placeholderData: (previous: ReadingsResult | undefined, query?: { queryKey: readonly unknown[] }) =>
+    query?.queryKey[1] === deviceId ? previous : undefined,
+})
+
+/**
+ * AI results (anomalies, forecasts) of one device. A window that follows "now" reaches half its
+ * span into the future, so forecasts show next to the readings.
+ */
+export const aiQuery = (deviceId: string, range: TimeRange, refetchInterval: number | false = false) => ({
+  queryKey: ['ai', deviceId, range.from, range.to],
+  queryFn: () => {
+    const r = resolveRange(range)
+    if (!r) throw new Error('Nieprawidłowy zakres czasu.')
+    const w = aiWindow(range, r)
+    const query = new URLSearchParams({ from: new Date(w.from).toISOString(), to: new Date(w.to).toISOString() })
+    return api<AiResultsResult>(`/devices/${encodeURIComponent(deviceId)}/ai?${query}`)
+  },
+  refetchInterval,
+  placeholderData: (previous: AiResultsResult | undefined, query?: { queryKey: readonly unknown[] }) =>
     query?.queryKey[1] === deviceId ? previous : undefined,
 })

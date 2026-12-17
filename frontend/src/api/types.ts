@@ -83,6 +83,28 @@ export interface ReadingsResult {
   series: { sensor: string; points: SeriesPoint[] }[]
 }
 
+/** A reading a model flagged as anomalous (GET /devices/{id}/ai). */
+export interface AnomalyPoint {
+  time: string
+  sensor: string
+  model: string
+  score: number
+}
+
+export interface PredictionSeries {
+  sensor: string
+  model: string
+  points: { time: string; value: number }[]
+}
+
+export interface AiResultsResult {
+  from: string
+  to: string
+  bucketSeconds: number
+  anomalies: AnomalyPoint[]
+  predictions: PredictionSeries[]
+}
+
 export interface Threshold {
   sensor: string
   min: number | null
