@@ -29,6 +29,9 @@ builder.Services.AddEnviroMapperDataProtection();
 builder.Services.AddScoped<SecretStore>();
 builder.Services.AddHttpClient(LlmService.HttpClientName, http => http.Timeout = TimeSpan.FromSeconds(60));
 builder.Services.AddScoped<LlmService>();
+builder.Services.AddHttpClient(EnviroMapper.Api.Agent.HttpAgentApi.HttpClientName, http => http.Timeout = TimeSpan.FromSeconds(30));
+builder.Services.AddScoped<EnviroMapper.Api.Agent.IAgentApi, EnviroMapper.Api.Agent.HttpAgentApi>();
+builder.Services.AddScoped<EnviroMapper.Api.Agent.AgentRunner>();
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("App")
             ?? throw new InvalidOperationException("ConnectionStrings:App is not set"))
@@ -129,6 +132,7 @@ api.MapAlertEndpoints();
 api.MapReportEndpoints();
 api.MapDashboardEndpoints();
 api.MapSettingsEndpoints();
+api.MapAgentEndpoints();
 api.MapHub<TelemetryHub>("/hubs/telemetry");
 
 app.Run();

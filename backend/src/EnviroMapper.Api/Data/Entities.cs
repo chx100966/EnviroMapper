@@ -215,3 +215,44 @@ public sealed class LlmUsage
     /// <summary>Null when the call succeeded.</summary>
     public string? Error { get; set; }
 }
+
+/// <summary>
+/// A conversation with the platform agent (Agent/AgentRunner), private to its user. Messages are the
+/// LLM turns as JSON (Llm/LlmMessage); PendingAction is the change waiting for the user's approval.
+/// </summary>
+public sealed class AgentConversation
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid UserId { get; set; }
+    public required string Title { get; set; }
+    /// <summary>JSON array of LlmMessage (jsonb).</summary>
+    public string Messages { get; set; } = "[]";
+    /// <summary>JSON LlmToolCall of a change the agent asked to make, until approved or rejected.</summary>
+    public string? PendingAction { get; set; }
+    /// <summary>LLM calls made in this conversation (a budget per conversation).</summary>
+    public int Steps { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+public static class AgentAuditStatus
+{
+    public const string Ok = "ok";
+    public const string Failed = "failed";
+    public const string Rejected = "rejected";
+    public const string Unknown = "unknown-tool";
+}
+
+/// <summary>Every tool call of the agent: who, in which conversation, what with which input, and the outcome.</summary>
+public sealed class AgentAudit
+{
+    public long Id { get; set; }
+    public DateTimeOffset At { get; set; }
+    public Guid UserId { get; set; }
+    public Guid ConversationId { get; set; }
+    public required string Tool { get; set; }
+    public required string Input { get; set; }
+    public required string Status { get; set; }
+    public int? HttpStatus { get; set; }
+    public string? Result { get; set; }
+}

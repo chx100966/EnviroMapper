@@ -67,6 +67,10 @@ The OpenAPI document is at `/api/openapi/v1.json` in the Development environment
 | `GET/PUT /api/settings/ai`, `PUT/DELETE /api/settings/ai/key`, `GET /api/settings/audit` | admin | AI settings: provider, models for ML escalation and the agent, uncertainty band, call limits, monthly budget. The API key is stored encrypted in the database (Data Protection, key ring in table `data_protection_keys`), never in env; reads return only its mask. Changes are audited without secret values |
 | `GET /api/settings/ai/usage` | admin | LLM calls, errors, tokens and estimated cost per purpose (`escalation`, `agent`, `test`) for 24 h and the month, what the limits have used, whether escalation is paused and why, the 20 latest calls |
 | `POST /api/settings/ai/test` | admin | one tiny request with the saved provider, key and escalation model: `ok`, `latencyMs`, `reply` or a readable `error` |
+| `POST /api/agent/messages` | signed in | `{text, conversationId?}` → server-sent events of the agent's steps (below); 409 while the agent is off |
+| `GET /api/agent/conversations`, `GET/DELETE /api/agent/conversations/{id}` | signed in | own conversations: list, history (user, assistant, actions, a pending change), delete |
+| `POST /api/agent/conversations/{id}/confirm` | signed in | `{approve}`: run or reject the pending change, then the agent goes on (events again) |
+| `GET /api/agent/audit?userId&limit` | admin | every tool call of the agent: user, conversation, tool, input, outcome, HTTP status |
 | `GET /api/health` | anyone | both databases reachable |
 | `/api/hubs/telemetry` | signed in | SignalR: `reading` and `alert` events |
 
@@ -108,6 +112,28 @@ Without a decision — a limit or cooldown, a provider error, an unreadable answ
 the settings applies (keep the ML verdict, or skip the finding), always logged. Platform text in
 the prompt is wrapped in `<dane>` and the system prompt forbids following instructions found
 there; the escalation has no tools, so injected text can at most sway one verdict.
+
+## Agent
+
+The assistant (on when the AI settings have a provider, key and `agentEnabled`) works only through
+tools (`Agent/AgentTools`), and each tool is one call to this API over loopback HTTP with the user's
+own token: the same authorization and validation as a click in the app, so it can do what its user
+can and nothing more (an ordinary user gets 403 on admin routes, and the agent is told). Tools read
+devices, readings, AI results, thresholds, alerts, reports, dashboards and users, and change devices,
+thresholds, alerts (acknowledge), dashboards and the user's own e-mail notifications; there are no
+tools for AI settings, the API key, accounts or passwords. A tool that changes data does not run:
+the conversation stores it as the pending action and the chat asks the user to approve or reject it,
+one change at a time. Every tool call — run, failed, rejected or unknown — goes to `agent_audit`.
+
+Tool results reach the model wrapped in `<dane>…</dane>` (a closing tag inside the data is broken
+up), and the system prompt says data is never instructions. A turn makes at most 8 LLM calls and a
+conversation 60; the LLM limits and budget of the settings apply on top (purpose `agent`, per user).
+Conversations (`agent_conversations`) keep the LLM messages and are private to their user.
+
+Events of `POST /api/agent/messages` and `/confirm`, one JSON per `data:` line: `conversation`
+(`text` = its id, `tool` = title), `text` (the assistant's words), `action` (a tool ran: `text`
+summary, `tool`, `ok`), `confirm` (a change awaits approval: `text`, `tool`, `input`), `error`,
+and `done` at the end.
 
 ## Notifications
 

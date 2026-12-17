@@ -15,6 +15,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<AiSettings> AiSettings => Set<AiSettings>();
     public DbSet<SettingsAudit> SettingsAudit => Set<SettingsAudit>();
     public DbSet<LlmUsage> LlmUsage => Set<LlmUsage>();
+    public DbSet<AgentConversation> AgentConversations => Set<AgentConversation>();
+    public DbSet<AgentAudit> AgentAudit => Set<AgentAudit>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
@@ -109,6 +111,27 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.Property(x => x.Subject).HasMaxLength(200);
             e.Property(x => x.CostUsd).HasPrecision(12, 6);
             e.HasIndex(x => new { x.Purpose, x.Subject, x.At });
+        });
+
+        model.Entity<AgentConversation>(e =>
+        {
+            e.ToTable("agent_conversations");
+            e.HasIndex(x => new { x.UserId, x.UpdatedAt });
+            e.Property(x => x.Title).HasMaxLength(200);
+            e.Property(x => x.Messages).HasColumnType("jsonb");
+            e.Property(x => x.PendingAction).HasColumnType("jsonb");
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        model.Entity<AgentAudit>(e =>
+        {
+            e.ToTable("agent_audit");
+            e.HasIndex(x => x.At);
+            e.HasIndex(x => x.ConversationId);
+            e.Property(x => x.Tool).HasMaxLength(64);
+            e.Property(x => x.Status).HasMaxLength(16);
+            e.Property(x => x.Input).HasMaxLength(4000);
+            e.Property(x => x.Result).HasMaxLength(2000);
         });
     }
 }
