@@ -29,6 +29,7 @@ const paths = {
   plus: 'M12 5v14M5 12h14',
   x: 'M18 6L6 18M6 6l12 12',
   menu: 'M3 6h18M3 12h18M3 18h18',
+  layout: 'M3 3h18v18H3zM3 9h18M10 9v12',
   report: 'M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5',
 }
 

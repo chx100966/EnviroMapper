@@ -176,3 +176,24 @@ export interface ModeReport {
   sensors: SensorSummary[]
   alerts: AlertCounts
 }
+
+/** GET /dashboards; the definition is the frontend's panel JSON (lib/dashboards). */
+export interface DashboardInfo {
+  id: string
+  name: string
+  description: string | null
+  shared: boolean
+  ownerId: string
+  ownerName: string
+  canEdit: boolean
+  definition: unknown
+  createdAt: string
+  updatedAt: string
+}
+
+export interface DashboardRequest {
+  name: string
+  description: string | null
+  shared: boolean
+  definition: { panels: unknown[] }
+}

@@ -114,6 +114,7 @@ export function Layout() {
         <nav className="nav">
           <NavItem to="/" end icon="grid" label="Przegląd" />
           <NavItem to="/explore" icon="explore" label="Eksplorator" />
+          <NavItem to="/dashboards" icon="layout" label="Dashboardy" />
           <NavItem to="/alerts" icon="bell" label="Alerty" badge={active?.length} />
           <NavItem to="/reports" icon="report" label="Raporty" />
           {user?.role === 'Admin' && (
