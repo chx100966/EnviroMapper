@@ -212,8 +212,49 @@ export interface AiSettings {
   maxCallsPerHour: number
   maxCallsPerDay: number
   monthlyBudgetUsd: number
+  maxCallsPerMinute: number
+  escalationCooldownMinutes: number
+  agentMaxCallsPerHour: number
+  agentMaxCallsPerUserPerDay: number
+  maxTokensPerDay: number
+  inputPricePerMTokUsd: number
+  outputPricePerMTokUsd: number
   apiKey: { hint: string; updatedAt: string } | null
   updatedAt: string
+}
+
+export interface UsageTotals {
+  calls: number
+  errors: number
+  inputTokens: number
+  outputTokens: number
+  costUsd: number
+}
+
+/** GET /settings/ai/usage (admin): totals per purpose (test, escalation, agent), limits used, latest calls. */
+export interface AiUsage {
+  day: Record<string, UsageTotals>
+  month: Record<string, UsageTotals>
+  used: {
+    escalationLastMinute: number
+    escalationLastHour: number
+    escalationLastDay: number
+    agentLastHour: number
+    tokensLastDay: number
+    costThisMonth: number
+  }
+  escalationRefusal: string | null
+  recent: {
+    at: string
+    purpose: string
+    user: string | null
+    model: string
+    inputTokens: number
+    outputTokens: number
+    costUsd: number
+    durationMs: number
+    error: string | null
+  }[]
 }
 
 /** POST /settings/ai/test: one tiny request with the saved provider, key and escalation model. */

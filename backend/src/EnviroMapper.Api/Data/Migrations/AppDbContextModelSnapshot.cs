@@ -32,11 +32,23 @@ namespace EnviroMapper.Api.Data.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("agent_enabled");
 
+                    b.Property<int>("AgentMaxCallsPerHour")
+                        .HasColumnType("integer")
+                        .HasColumnName("agent_max_calls_per_hour");
+
+                    b.Property<int>("AgentMaxCallsPerUserPerDay")
+                        .HasColumnType("integer")
+                        .HasColumnName("agent_max_calls_per_user_per_day");
+
                     b.Property<string>("AgentModel")
                         .IsRequired()
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
                         .HasColumnName("agent_model");
+
+                    b.Property<int>("EscalationCooldownMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("escalation_cooldown_minutes");
 
                     b.Property<bool>("EscalationEnabled")
                         .HasColumnType("boolean")
@@ -48,6 +60,11 @@ namespace EnviroMapper.Api.Data.Migrations
                         .HasColumnType("character varying(64)")
                         .HasColumnName("escalation_model");
 
+                    b.Property<decimal>("InputPricePerMTokUsd")
+                        .HasPrecision(12, 4)
+                        .HasColumnType("numeric(12,4)")
+                        .HasColumnName("input_price_per_m_tok_usd");
+
                     b.Property<int>("MaxCallsPerDay")
                         .HasColumnType("integer")
                         .HasColumnName("max_calls_per_day");
@@ -56,10 +73,23 @@ namespace EnviroMapper.Api.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("max_calls_per_hour");
 
+                    b.Property<int>("MaxCallsPerMinute")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_calls_per_minute");
+
+                    b.Property<int>("MaxTokensPerDay")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_tokens_per_day");
+
                     b.Property<decimal>("MonthlyBudgetUsd")
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric(12,2)")
                         .HasColumnName("monthly_budget_usd");
+
+                    b.Property<decimal>("OutputPricePerMTokUsd")
+                        .HasPrecision(12, 4)
+                        .HasColumnType("numeric(12,4)")
+                        .HasColumnName("output_price_per_m_tok_usd");
 
                     b.Property<string>("Provider")
                         .IsRequired()
@@ -306,6 +336,11 @@ namespace EnviroMapper.Api.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("at");
 
+                    b.Property<decimal>("CostUsd")
+                        .HasPrecision(12, 6)
+                        .HasColumnType("numeric(12,6)")
+                        .HasColumnName("cost_usd");
+
                     b.Property<int>("DurationMs")
                         .HasColumnType("integer")
                         .HasColumnName("duration_ms");
@@ -341,6 +376,11 @@ namespace EnviroMapper.Api.Data.Migrations
                         .HasColumnType("character varying(16)")
                         .HasColumnName("purpose");
 
+                    b.Property<string>("Subject")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("subject");
+
                     b.Property<Guid?>("UserId")
                         .HasColumnType("uuid")
                         .HasColumnName("user_id");
@@ -350,6 +390,9 @@ namespace EnviroMapper.Api.Data.Migrations
 
                     b.HasIndex("Purpose", "At")
                         .HasDatabaseName("ix_llm_usage_purpose_at");
+
+                    b.HasIndex("Purpose", "Subject", "At")
+                        .HasDatabaseName("ix_llm_usage_purpose_subject_at");
 
                     b.ToTable("llm_usage", (string)null);
                 });

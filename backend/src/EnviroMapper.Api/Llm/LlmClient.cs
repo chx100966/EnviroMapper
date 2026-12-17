@@ -27,10 +27,13 @@ public sealed record LlmResponse(string? Text, IReadOnlyList<LlmToolCall> ToolCa
 }
 
 /// <summary>A provider call that failed, with a message fit for the UI (never the API key).</summary>
-public sealed class LlmException(string message, int? status = null) : Exception(message)
+public class LlmException(string message, int? status = null) : Exception(message)
 {
     public int? Status { get; } = status;
 }
+
+/// <summary>A call the limits of the AI settings forbid (Llm/LlmLimits); nothing was sent.</summary>
+public sealed class LlmLimitException(string message) : LlmException(message);
 
 /// <summary>One provider's chat API. Adapters: AnthropicClient, OpenAiCompatibleClient.</summary>
 public interface ILlmClient
