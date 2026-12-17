@@ -53,3 +53,17 @@ def test_a_seed_reproduces_the_run():
 def test_timestamps_are_utc_with_milliseconds():
     moment = datetime(2026, 11, 6, 21, 15, 30, 123456, tzinfo=UTC).astimezone()
     assert utc_timestamp(moment) == "2026-11-06T21:15:30.123Z"
+
+
+def test_faults_jump_away_from_the_signal_and_stay_in_range(validator):
+    clean = run("industry", 400)
+    device = SimulatedDevice("sim-industry-01", "industry", random.Random(1), START, 0.05)
+    faulty = [device.next_message(START + timedelta(seconds=15) * (i + 1)) for i in range(400)]
+    for message in faulty:
+        assert list(validator.iter_errors(message)) == []
+    jumps = [
+        b["readings"]["vibration"] - a["readings"]["vibration"]
+        for a, b in zip(faulty, faulty[1:], strict=False)
+    ]
+    assert any(abs(j) > 3 for j in jumps)
+    assert clean == run("industry", 400)  # fault_rate 0 keeps the readings as before

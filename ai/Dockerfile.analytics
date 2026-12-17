@@ -1,0 +1,9 @@
+# Analytics service: anomaly verdicts and forecasts for the validated telemetry (analytics/).
+FROM python:3.13-slim
+WORKDIR /app
+COPY requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
+COPY analytics/ analytics/
+USER nobody
+# BROKER_URL comes from the environment (amqp://services:<password>@broker:5672/%2F).
+ENTRYPOINT ["python", "-m", "analytics.service"]

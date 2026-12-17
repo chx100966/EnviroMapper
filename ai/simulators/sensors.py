@@ -50,10 +50,17 @@ SENSORS: dict[str, dict[str, SensorModel]] = {
 }
 
 
+# A fault reading jumps this many spreads away from the signal, so the analytics can catch it.
+FAULT_SPREADS = 8.0
+
+
 class Sensor:
-    def __init__(self, model: SensorModel, rng: random.Random, start: datetime) -> None:
+    def __init__(
+        self, model: SensorModel, rng: random.Random, start: datetime, fault_rate: float = 0.0
+    ) -> None:
         self.model = model
         self.rng = rng
+        self.fault_rate = fault_rate
         self.value = self._clip(model.mean(start) + rng.gauss(0, model.spread))
         self.updated = start
 
@@ -68,7 +75,11 @@ class Sensor:
         noise = model.spread * math.sqrt(1 - decay**2) * self.rng.gauss(0, 1)
         self.value = self._clip(mean + (self.value - mean) * decay + noise)
         self.updated = moment
-        return round(self.value, 2)
+        reading = self.value
+        if self.fault_rate and self.rng.random() < self.fault_rate:
+            # One-off fault (a spike or a dropout): the reading jumps, the signal itself doesn't.
+            reading = self._clip(reading + self.rng.choice((-1, 1)) * FAULT_SPREADS * model.spread)
+        return round(reading, 2)
 
     def _clip(self, value: float) -> float:
         return min(max(value, self.model.minimum), self.model.maximum)

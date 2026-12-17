@@ -1,6 +1,7 @@
 # EnviroMapper — AI module
 
-For now this module holds the **IoT device simulator**; the analytics models come later.
+This module holds the **IoT device simulator** and the **analytics service** (a baseline anomaly
+detector and forecast; the trained models come later).
 
 ## Simulator
 
@@ -53,6 +54,7 @@ python -m simulators.run_simulator --mode industry --device-id sim-industry-02 -
 | `--device-id` | `sim-<mode>-01` | device ID (and MQTT client ID); with a single `--mode` |
 | `--interval` | `15` | seconds between messages of a device |
 | `--count` | until Ctrl+C | messages per device, then exit |
+| `--fault-rate` | `0` | chance (0–1) that a reading is a one-off fault spike; compose uses `0.02` |
 | `--seed` | random | reproducible readings (and message IDs) |
 | `--dry-run` | off | print the messages as JSON lines instead of sending them |
 | `--env-file` | `ai/.env` | connection settings; variables already in the environment win |
@@ -66,13 +68,33 @@ To watch the messages arrive, open the broker's management UI (http://localhost:
 Each sensor is a mean-reverting random walk (Ornstein–Uhlenbeck process) around a baseline, with a
 daily cycle for air temperature and humidity, clipped to the measuring range from the schema
 ([sensors.py](simulators/sensors.py)). Consecutive values are correlated like real measurements,
-which matters once the data is used to train anomaly detection. There are no injected anomalies
-yet.
+which matters once the data is used to train anomaly detection. With `--fault-rate` a reading now
+and then jumps 8 standard deviations up or down (a spike or a dropout) for that one message.
+
+## Analytics service
+
+`analytics/` reads every validated reading from `telemetry.validated` (its own durable queue
+`ai.telemetry`) and publishes one [schemas/ai](../schemas/ai/README.md) message per reading to
+`ai.results`, model `baseline-trend@1` ([detector.py](analytics/detector.py)):
+
+- **anomaly** per sensor: how far the reading jumps from the last accepted one, in standard
+  deviations of the recent steps (estimated from their median, so a past spike doesn't blunt it).
+  10 or more is an anomaly (score 0.5 there, towards 1 above); the simulator's faults are 40 or
+  more. The spike stays out of the history; after 3 anomalies in a row the new level is accepted.
+- **prediction** per sensor: a linear trend over the last 40 readings, 5 minutes ahead.
+
+No verdicts for the first 12 readings of a sensor, and the history lives in memory, so a restart
+warms up again (about 3 minutes at the default interval).
+
+```bash
+docker compose up -d --build analytics     # with the rest of the stack
+BROKER_URL=amqp://services:<BROKER_SERVICES_PASSWORD>@localhost:5672/%2F python -m analytics.service
+```
 
 ## Tests
 
 ```bash
-pytest          # messages against schemas/telemetry, MQTT settings, CLI
+pytest          # messages against schemas/telemetry and schemas/ai, MQTT settings, CLI, detector
 ruff check .
 ```
 
