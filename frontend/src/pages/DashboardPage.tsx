@@ -174,48 +174,73 @@ export function DashboardPage() {
         </div>
       </div>
 
-      <div className="stats">
-        <div className="stat">
-          <span className="stat-label">Urządzenia</span>
-          <span className="stat-value">{devices ? all.length : '—'}</span>
-        </div>
-        <button className="stat" onClick={() => set('status', 'online')}>
-          <span className="stat-label">Online</span>
-          <span className="stat-value">
-            {devices ? online : '—'}
-            {devices && all.length > 0 && <span className="stat-sub"> / {all.length}</span>}
-          </span>
-          <span className="meter" aria-hidden>
-            <span className="meter-good" style={{ width: `${all.length ? (online / all.length) * 100 : 0}%` }} />
-          </span>
-        </button>
-        <button className="stat" onClick={() => set('status', 'offline')}>
-          <span className="stat-label">Offline</span>
-          <span className="stat-value">{devices ? all.length - online : '—'}</span>
-        </button>
-        <Link className="stat" to="/alerts">
-          <span className="stat-label">Aktywne alerty</span>
-          <span className={`stat-value ${activeAlerts?.length ? 'stat-critical' : ''}`}>
-            {activeAlerts?.length ? (
+      <section className="fleet" aria-label="Stan stacji">
+        <div className="fleet-summary">
+          <p>
+            {devices ? (
               <>
-                <span aria-hidden>▲ </span>
-                {activeAlerts.length}
+                <button className="link-button" onClick={() => set('status', 'online')}>
+                  <strong>
+                    {online} z {all.length}
+                  </strong>{' '}
+                  stacji nadaje
+                </button>
+                {all.length - online > 0 && (
+                  <>
+                    ,{' '}
+                    <button className="link-button" onClick={() => set('status', 'offline')}>
+                      {all.length - online} milczy
+                    </button>
+                  </>
+                )}
+                .{' '}
+                {activeAlerts?.length ? (
+                  <Link to="/alerts" className="fleet-alerts">
+                    <span aria-hidden>▲</span> {activeAlerts.length}{' '}
+                    {activeAlerts.length === 1 ? 'aktywny alert' : 'aktywne alerty'}
+                  </Link>
+                ) : (
+                  activeAlerts && <span className="muted">Brak aktywnych alertów.</span>
+                )}
               </>
-            ) : activeAlerts ? (
-              '0'
             ) : (
-              '—'
+              'Wczytywanie stanu stacji…'
             )}
-          </span>
-        </Link>
-        <div className="stat">
-          <span className="stat-label">Podgląd na żywo</span>
-          <span className={`stat-value stat-live live-${liveStatus}`}>
+          </p>
+          <span className={`live live-${liveStatus} fleet-live`}>
             <span className="dot" aria-hidden />
-            {liveStatus === 'live' ? 'Połączono' : liveStatus === 'connecting' ? 'Łączenie…' : 'Rozłączono'}
+            {liveStatus === 'live' ? 'Na żywo' : liveStatus === 'connecting' ? 'Łączenie…' : 'Bez podglądu na żywo'}
           </span>
         </div>
-      </div>
+        {all.length > 0 && (
+          <div className="strip">
+            {(modes ?? []).map((m) => {
+              const list = all.filter((d) => d.mode === m.key).sort(sorters.name)
+              if (list.length === 0) return null
+              return (
+                <div className="strip-group" key={m.key}>
+                  <span className="strip-label">{m.label}</span>
+                  <div className="strip-segments">
+                    {list.map((d) => {
+                      const state = d.activeAlerts > 0 ? 'alert' : isOnline(d.lastSeen) ? 'online' : 'offline'
+                      const word = state === 'alert' ? 'alert' : state === 'online' ? 'online' : 'offline'
+                      return (
+                        <Link
+                          key={d.id}
+                          to={`/devices/${encodeURIComponent(d.id)}`}
+                          className={`seg seg-${state}`}
+                          title={`${d.name}: ${word}`}
+                          aria-label={`${d.name}: ${word}`}
+                        />
+                      )
+                    })}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </section>
 
       <div className="toolbar toolbar-wrap">
         <label className="search">
