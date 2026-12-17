@@ -28,7 +28,24 @@ export function setUnauthorizedHandler(handler: () => void) {
   onUnauthorized = handler
 }
 
-export async function api<T>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
+/** The API's problem details of a failed response as an ApiError. */
+export async function apiError(response: Response): Promise<ApiError> {
+  let message = `Błąd ${response.status}`
+  let fieldErrors: Record<string, string[]> = {}
+  try {
+    const problem = await response.json()
+    message = problem.detail ?? problem.title ?? message
+    fieldErrors = problem.errors ?? {}
+    const first = Object.values(fieldErrors)[0]
+    if (first?.length) message = first[0]
+  } catch {
+    // not JSON - keep the generic message
+  }
+  return new ApiError(response.status, message, fieldErrors)
+}
+
+/** Sends a request with the signed-in user's token; signs out on 401. */
+export async function authorizedFetch(path: string, init: RequestInit & { json?: unknown } = {}): Promise<Response> {
   const headers = new Headers(init.headers)
   const token = tokenStore.get()
   if (token) headers.set('Authorization', `Bearer ${token}`)
@@ -37,26 +54,16 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown 
     headers.set('Content-Type', 'application/json')
     body = JSON.stringify(init.json)
   }
-
   const response = await fetch(`/api${path}`, { ...init, headers, body })
-
   if (response.status === 401 && token && !path.startsWith('/auth/login')) {
     onUnauthorized()
   }
-  if (!response.ok) {
-    let message = `Błąd ${response.status}`
-    let fieldErrors: Record<string, string[]> = {}
-    try {
-      const problem = await response.json()
-      message = problem.detail ?? problem.title ?? message
-      fieldErrors = problem.errors ?? {}
-      const first = Object.values(fieldErrors)[0]
-      if (first?.length) message = first[0]
-    } catch {
-      // not JSON - keep the generic message
-    }
-    throw new ApiError(response.status, message, fieldErrors)
-  }
+  return response
+}
+
+export async function api<T>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
+  const response = await authorizedFetch(path, init)
+  if (!response.ok) throw await apiError(response)
   if (response.status === 204) return undefined as T
   return (await response.json()) as T
 }
