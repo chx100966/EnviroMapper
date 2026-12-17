@@ -5,7 +5,11 @@ namespace EnviroMapper.Api.Llm;
 /// <summary>A tool the model may call: name, what it does, and its input as JSON Schema.</summary>
 public sealed record LlmTool(string Name, string Description, JsonObject InputSchema);
 
-public sealed record LlmToolCall(string Id, string Name, JsonObject Input);
+/// <param name="Extra">
+/// Provider fields of the call besides id, type and function (Gemini's thought signature), sent back
+/// unchanged with the conversation: some providers refuse a history without them.
+/// </param>
+public sealed record LlmToolCall(string Id, string Name, JsonObject Input, JsonObject? Extra = null);
 
 /// <summary>
 /// One turn of a conversation. Role "user" or "assistant" carries Text (an assistant turn may also

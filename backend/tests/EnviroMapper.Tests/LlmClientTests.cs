@@ -86,6 +86,26 @@ public class LlmClientTests
         Assert.Equal((30, 5), (response.InputTokens, response.OutputTokens));
     }
 
+    [Fact]
+    public void GeminiThoughtSignaturesGoBackWithTheHistory()
+    {
+        var response = OpenAiCompatibleClient.Parse(JsonNode.Parse("""
+            {"choices":[{"message":{"role":"assistant","tool_calls":[
+              {"id":"c1","type":"function","function":{"name":"get_modes","arguments":"{}"},
+               "extra_content":{"google":{"thought_signature":"sig-123"}}},
+              {"id":"c2","type":"function","function":{"name":"list_devices","arguments":"{}"}}]}}]}
+            """)!);
+        // Through the stored conversation (agent_conversations) and back into the next request.
+        var stored = System.Text.Json.JsonSerializer.Serialize(new[] { response.AsMessage() }, EnviroMapper.Api.Agent.AgentRunner.Json);
+        var history = System.Text.Json.JsonSerializer.Deserialize<List<LlmMessage>>(stored, EnviroMapper.Api.Agent.AgentRunner.Json)!;
+
+        var body = OpenAiCompatibleClient.Google(new HttpClient()).Body(new LlmRequest("gemini-test", "s", history));
+
+        var calls = body["messages"]![1]!["tool_calls"]!.AsArray();
+        Assert.Equal("sig-123", calls[0]!["extra_content"]!["google"]!["thought_signature"]!.GetValue<string>());
+        Assert.Equal(["id", "type", "function"], calls[1]!.AsObject().Select(p => p.Key));
+    }
+
     [Theory]
     [InlineData("""{"error":{"message":"Invalid model"}}""")]
     [InlineData("""[{"error":{"code":400,"message":"Invalid model"}}]""")]

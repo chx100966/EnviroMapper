@@ -33,11 +33,13 @@ public sealed class OpenAiCompatibleClient(HttpClient http, string url, string m
             }
             if (m.ToolCalls is { Count: > 0 })
             {
-                message["tool_calls"] = new JsonArray(m.ToolCalls.Select(c => (JsonNode)new JsonObject
+                message["tool_calls"] = new JsonArray(m.ToolCalls.Select(c =>
                 {
-                    ["id"] = c.Id,
-                    ["type"] = "function",
-                    ["function"] = new JsonObject { ["name"] = c.Name, ["arguments"] = c.Input.ToJsonString() },
+                    var call = c.Extra?.DeepClone().AsObject() ?? [];
+                    call["id"] = c.Id;
+                    call["type"] = "function";
+                    call["function"] = new JsonObject { ["name"] = c.Name, ["arguments"] = c.Input.ToJsonString() };
+                    return (JsonNode)call;
                 }).ToArray());
             }
             messages.Add(message);
@@ -70,7 +72,10 @@ public sealed class OpenAiCompatibleClient(HttpClient http, string url, string m
             {
                 input = []; // the tool then reports the missing arguments back to the model
             }
-            calls.Add(new LlmToolCall(call["id"]?.GetValue<string>() ?? Guid.NewGuid().ToString("n"), call["function"]!["name"]!.GetValue<string>(), input));
+            var extra = call.AsObject().Where(p => p.Key is not ("id" or "type" or "function" or "index"))
+                .ToDictionary(p => p.Key, p => p.Value?.DeepClone());
+            calls.Add(new LlmToolCall(call["id"]?.GetValue<string>() ?? Guid.NewGuid().ToString("n"), call["function"]!["name"]!.GetValue<string>(), input,
+                extra.Count > 0 ? new JsonObject(extra) : null));
         }
         var usage = response["usage"];
         var text = message["content"]?.GetValueKind() == JsonValueKind.String ? message["content"]!.GetValue<string>() : null;
