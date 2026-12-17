@@ -22,11 +22,20 @@ def serialize(message: dict[str, Any]) -> str:
 
 
 class SimulatedDevice:
-    def __init__(self, device_id: str, mode: str, rng: random.Random, start: datetime) -> None:
+    def __init__(
+        self,
+        device_id: str,
+        mode: str,
+        rng: random.Random,
+        start: datetime,
+        fault_rate: float = 0.0,
+    ) -> None:
         self.device_id = device_id
         self.mode = mode
         self.rng = rng
-        self.sensors = {name: Sensor(model, rng, start) for name, model in SENSORS[mode].items()}
+        self.sensors = {
+            name: Sensor(model, rng, start, fault_rate) for name, model in SENSORS[mode].items()
+        }
 
     def next_message(self, moment: datetime) -> dict[str, Any]:
         return {

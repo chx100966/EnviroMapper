@@ -126,12 +126,26 @@ services:
     image: enviromapper/simulator:local
     profiles: ["simulator"]
     restart: unless-stopped
-    command: ["--interval", "${SIMULATOR_INTERVAL:-15}"]
+    # About 1 reading in 50 is a fault spike, so the analytics service has anomalies to find.
+    command: ["--interval", "${SIMULATOR_INTERVAL:-15}", "--fault-rate", "${SIMULATOR_FAULT_RATE:-0.02}"]
     environment:
       MQTT_HOST: broker
       MQTT_PORT: "1883"
       MQTT_USERNAME: device
       MQTT_PASSWORD: ${BROKER_DEVICE_PASSWORD}
+    depends_on:
+      broker:
+        condition: service_healthy
+
+  analytics:
+    # Anomaly verdicts and forecasts for every validated reading (ai/analytics), published to ai.results
+    build:
+      context: ./ai
+      dockerfile: Dockerfile.analytics
+    image: enviromapper/analytics:local
+    restart: unless-stopped
+    environment:
+      BROKER_URL: amqp://services:${BROKER_SERVICES_PASSWORD}@broker:5672/%2F
     depends_on:
       broker:
         condition: service_healthy

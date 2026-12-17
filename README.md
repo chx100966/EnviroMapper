@@ -65,15 +65,15 @@ The whole system runs locally in Docker — only Docker is needed for that:
 
 ```bash
 cp .env.example .env                        # set the passwords, JWT_SECRET, SEED_ADMIN_PASSWORD
-docker compose up -d --build                # db, broker, ingest, api, frontend
-docker compose --profile simulator up -d    # three simulated devices sending telemetry
+docker compose up -d --build                # db, broker, ingest, api, analytics, frontend
+docker compose --profile simulator up -d    # three simulated devices, with occasional fault spikes
 ```
 
 Open http://localhost:3000 and sign in with `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`; register the
 simulated devices in **Rejestr urządzeń**. The API is on http://localhost:8081/api.
 
 Module details: [backend/README.md](backend/README.md), [frontend/README.md](frontend/README.md),
-[ai/README.md](ai/README.md) (simulator), [db/README.md](db/README.md), [broker/README.md](broker/README.md),
+[ai/README.md](ai/README.md) (simulator, analytics), [db/README.md](db/README.md), [broker/README.md](broker/README.md),
 [infra/terraform/README.md](infra/terraform/README.md) (AWS).
 
 ---

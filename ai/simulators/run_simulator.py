@@ -76,6 +76,12 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument(
         "--count", type=int, help="messages per device, then exit (default: until Ctrl+C)"
     )
+    parser.add_argument(
+        "--fault-rate",
+        type=float,
+        default=0.0,
+        help="chance (0-1) that a reading is a one-off fault spike (default 0)",
+    )
     parser.add_argument("--seed", type=int, help="random seed, for reproducible readings")
     parser.add_argument(
         "--dry-run", action="store_true", help="print the messages instead of sending them"
@@ -91,6 +97,8 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         parser.error("--device-id needs a single --mode")
     if args.interval < 0:
         parser.error("--interval can't be negative")
+    if not 0 <= args.fault_rate <= 1:
+        parser.error("--fault-rate must be between 0 and 1")
     if args.count is not None and args.count < 1:
         parser.error("--count must be at least 1")
     return args
@@ -104,7 +112,8 @@ def plan(args: argparse.Namespace, env: Mapping[str, str]) -> list[PlannedDevice
     start = datetime.now(UTC)
     return [
         PlannedDevice(
-            SimulatedDevice(args.device_id or f"sim-{mode}-01", mode, rng, start), settings
+            SimulatedDevice(args.device_id or f"sim-{mode}-01", mode, rng, start, args.fault_rate),
+            settings,
         )
         for mode in modes
     ]
