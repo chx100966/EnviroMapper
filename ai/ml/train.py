@@ -1,5 +1,6 @@
-"""Training (tasks 47-49, 52-54): per sensor of a mode, a forecast model of the reading an hour
-ahead, tuned by time-series cross-validation on the training part and scored on the test part.
+"""Training (tasks 47-49, 52-54): per sensor of a mode, an anomaly classifier of each reading and
+a forecast model of the reading an hour ahead, both tuned by time-series cross-validation on the
+training part and scored on the test part.
 
 python -m ml.train                 # every mode -> models/<mode>.joblib, ml/results/<mode>.json
 python -m ml.train --mode weather
@@ -16,10 +17,11 @@ from typing import Any
 
 import joblib
 import numpy as np
-from sklearn.ensemble import HistGradientBoostingRegressor
+from sklearn.ensemble import HistGradientBoostingClassifier, HistGradientBoostingRegressor
+from sklearn.metrics import average_precision_score, confusion_matrix, roc_auc_score
 from sklearn.model_selection import GridSearchCV, TimeSeriesSplit
 
-from ml import dataset, features, tracking
+from ml import dataset, features, metrics, tracking
 from ml.explore import RESULTS
 from simulators.sensors import MODES
 
@@ -28,6 +30,8 @@ HORIZON_STEPS = 240  # forecast an hour ahead (240 readings of 15 s)
 STRIDE = 4  # train on every 4th reading: neighbours are nearly identical, this is 4x faster
 FOLDS = 3
 REGRESSION_GRID = {"learning_rate": [0.05, 0.1], "max_leaf_nodes": [15, 31]}
+CLASSIFIER_GRID = {"learning_rate": [0.05, 0.1], "max_leaf_nodes": [15, 31]}
+THRESHOLD = 0.5  # probability from which a reading is an anomaly
 
 
 def tune(model: Any, grid: dict, x: np.ndarray, y: np.ndarray, scoring: str) -> GridSearchCV:
@@ -72,6 +76,36 @@ def train_forecast(data: dataset.Dataset, sensor: str) -> tuple[Any, dict[str, A
     return search.best_estimator_, report
 
 
+def train_anomaly(data: dataset.Dataset, sensor: str) -> tuple[Any, dict[str, Any]]:
+    """Probability that a reading is anomalous (any kind), from its features."""
+    x = features.series_features(data.values[sensor], data.times)
+    kinds = data.kinds[sensor]
+    usable = ~np.isnan(x).any(axis=1)
+    split = data.split()
+    train = np.flatnonzero(usable[:split])[::STRIDE]
+    test = split + np.flatnonzero(usable[split:])
+
+    search = tune(
+        HistGradientBoostingClassifier(max_iter=200, random_state=0),
+        CLASSIFIER_GRID,
+        x[train],
+        kinds[train] > 0,
+        "f1",
+    )
+    probability = search.predict_proba(x[test])[:, 1]
+    labels, predicted = kinds[test] > 0, probability >= THRESHOLD
+    report = {
+        "params": search.best_params_,
+        "cv_f1": float(search.best_score_),
+        **metrics.classification(kinds[test], predicted),
+        "roc_auc": float(roc_auc_score(labels, probability)),
+        "average_precision": float(average_precision_score(labels, probability)),
+        # [[true negatives, false positives], [false negatives, true positives]]
+        "confusion": confusion_matrix(labels, predicted).tolist(),
+    }
+    return search.best_estimator_, report
+
+
 def train_mode(mode: str) -> dict[str, Any]:
     started = time.monotonic()
     data = dataset.load(mode)
@@ -81,10 +115,18 @@ def train_mode(mode: str) -> dict[str, Any]:
         "trained": datetime.now(UTC).isoformat(timespec="seconds"),
         "context": features.CONTEXT,
         "horizon_seconds": HORIZON_STEPS * dataset.INTERVAL,
+        "threshold": THRESHOLD,
+        "anomaly": {},
         "forecast": {},
     }
-    report: dict[str, Any] = {"forecast": {}}
+    report: dict[str, Any] = {"anomaly": {}, "forecast": {}}
     for sensor in data.values:
+        bundle["anomaly"][sensor], report["anomaly"][sensor] = train_anomaly(data, sensor)
+        a = report["anomaly"][sensor]
+        print(
+            f"{mode:<12} {sensor:<14} anomaly  P={a['precision']:.3f} R={a['recall']:.3f} "
+            f"F1={a['f1']:.3f} AUC={a['roc_auc']:.3f}"
+        )
         bundle["forecast"][sensor], report["forecast"][sensor] = train_forecast(data, sensor)
         r = report["forecast"][sensor]
         print(

@@ -1,4 +1,84 @@
 {
+  "anomaly": {
+    "soil_moisture": {
+      "params": {
+        "learning_rate": 0.1,
+        "max_leaf_nodes": 15
+      },
+      "cv_f1": 0.8980134752511023,
+      "precision": 0.986444212721585,
+      "recall": 0.8039660056657224,
+      "f1": 0.8859060402684564,
+      "recall_spike": 0.6666666666666666,
+      "recall_drift": 0.5986666666666667,
+      "recall_stuck": 0.9645335389360061,
+      "recall_noise": 0.9422283356258597,
+      "roc_auc": 0.9808952318720838,
+      "average_precision": 0.9390001017590124,
+      "confusion": [
+        [
+          32719,
+          39
+        ],
+        [
+          692,
+          2838
+        ]
+      ]
+    },
+    "temperature": {
+      "params": {
+        "learning_rate": 0.05,
+        "max_leaf_nodes": 15
+      },
+      "cv_f1": 0.5678927631023741,
+      "precision": 0.8973048327137546,
+      "recall": 0.5613372093023256,
+      "f1": 0.6906294706723891,
+      "recall_spike": 0.8333333333333334,
+      "recall_drift": 0.2532100667693888,
+      "recall_stuck": 0.976,
+      "recall_noise": 0.8987341772151899,
+      "roc_auc": 0.8366902979474167,
+      "average_precision": 0.699544244398811,
+      "confusion": [
+        [
+          32627,
+          221
+        ],
+        [
+          1509,
+          1931
+        ]
+      ]
+    },
+    "humidity": {
+      "params": {
+        "learning_rate": 0.1,
+        "max_leaf_nodes": 15
+      },
+      "cv_f1": 0.6553176472754109,
+      "precision": 0.6269252709640616,
+      "recall": 0.4984126984126984,
+      "f1": 0.5553309752400202,
+      "recall_spike": 1.0,
+      "recall_drift": 0.1152542372881356,
+      "recall_stuck": 0.9821029082774049,
+      "recall_noise": 0.9059233449477352,
+      "roc_auc": 0.8061902772629947,
+      "average_precision": 0.5664012146906329,
+      "confusion": [
+        [
+          33429,
+          654
+        ],
+        [
+          1106,
+          1099
+        ]
+      ]
+    }
+  },
   "forecast": {
     "soil_moisture": {
       "params": {

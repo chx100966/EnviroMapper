@@ -143,12 +143,17 @@ python -m ml.train                  # every mode, ~10 s each -> models/<mode>.jo
 python -m ml.train --mode weather
 ```
 
-Per sensor, gradient-boosted trees (`HistGradientBoostingRegressor`) forecast the reading an
-hour ahead (as a change from the current one, trained on the clean signal). Hyperparameters are
+Per sensor, two gradient-boosted tree models:
+
+- **anomaly classifier** (`HistGradientBoostingClassifier`): probability that the reading is
+  anomalous (any kind); 0.5 or more is an anomaly. Scored per reading on the test part with
+  precision, recall, F1, recall per anomaly kind, ROC AUC, average precision and the confusion
+  matrix.
+- **forecast** (`HistGradientBoostingRegressor`): the reading an hour ahead (as a change from the current one, trained on the clean signal). Hyperparameters of both are
 chosen by grid search with 3 forward-chaining folds (`TimeSeriesSplit`: each fold validates on
 data after the data it trained on) over the training part; the best model is scored on the test
 part against two baselines: persistence (the reading stays) and the linear trend of the last 10
-minutes. MAE and RMSE per sensor go to `ml/results/<mode>.json`; the model beats persistence on
+minutes. MAE and RMSE go to `ml/results/<mode>.json` with the classifier's scores; the forecast beats persistence on
 every sensor (weather temperature: MAE 1.32 °C against 1.69 °C), while extending the short trend
 an hour ahead is 3–4 times worse than either.
 
