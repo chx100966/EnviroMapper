@@ -1,7 +1,7 @@
 # EnviroMapper — AI module
 
-This module holds the **IoT device simulator** and the **analytics service** (a baseline anomaly
-detector and forecast; the trained models come later).
+This module holds the **IoT device simulator**, the **analytics service** and the **ML models** it
+serves (`ml/`: training sets, features, training, the AI-vs-thresholds experiment).
 
 ## Simulator
 
@@ -89,6 +89,16 @@ warms up again (about 3 minutes at the default interval).
 ```bash
 docker compose up -d --build analytics     # with the rest of the stack
 BROKER_URL=amqp://services:<BROKER_SERVICES_PASSWORD>@localhost:5672/%2F python -m analytics.service
+```
+
+## ML models
+
+`ml/` trains the models with scikit-learn ([requirements-ml.txt](requirements-ml.txt), included in
+`requirements-dev.txt`). Each training or experiment run is appended to `ml/runs.jsonl`
+(git-ignored) with its parameters, metrics and commit:
+
+```bash
+python -m ml.tracking     # the runs so far
 ```
 
 ## Tests
