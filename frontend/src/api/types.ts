@@ -129,6 +129,10 @@ export interface Alert {
   lastSeenAt: string
   resolvedAt: string | null
   acknowledgedAt: string | null
+  /** AI alerts: the ML verdict went to the LLM, which decided ('llm') or couldn't ('fallback'). */
+  escalation: 'llm' | 'fallback' | null
+  /** The LLM that decided. */
+  escalationModel: string | null
 }
 
 /** A validated device message pushed live by the API (SignalR "reading"). */

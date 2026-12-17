@@ -83,6 +83,18 @@ public sealed class Alert
     public DateTimeOffset? ResolvedAt { get; set; }
     public Guid? AcknowledgedBy { get; set; }
     public DateTimeOffset? AcknowledgedAt { get; set; }
+    /// <summary>AI alerts: whether the ML verdict went to the LLM (EscalationOutcomes), null if not.</summary>
+    public string? Escalation { get; set; }
+    /// <summary>The LLM that decided, when Escalation is "llm".</summary>
+    public string? EscalationModel { get; set; }
+}
+
+public static class EscalationOutcomes
+{
+    /// <summary>The LLM decided (its reason is in the message).</summary>
+    public const string Llm = "llm";
+    /// <summary>Sent to the LLM, but no decision (limit, cooldown, error): the ML verdict stood.</summary>
+    public const string Fallback = "fallback";
 }
 
 /// <summary>

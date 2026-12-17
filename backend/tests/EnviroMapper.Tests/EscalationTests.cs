@@ -56,9 +56,26 @@ public class EscalationTests
     [Fact]
     public void TheAlertCarriesTheLlmReason()
     {
-        var change = AnomalyEvaluator.Step(null, Result, Uncertain, 7.1, "decyzja LLM gpt-test (80%): Skok drgań");
+        var change = AnomalyEvaluator.Step(null, Result, Uncertain, 7.1,
+            new EscalationOutcome(EscalationOutcomes.Llm, "gpt-test", "decyzja LLM gpt-test (80%): Skok drgań"));
         Assert.True(change!.Opened);
         Assert.EndsWith("; decyzja LLM gpt-test (80%): Skok drgań", change.Alert.Message);
+        Assert.Equal((EscalationOutcomes.Llm, "gpt-test"), (change.Alert.Escalation, change.Alert.EscalationModel));
+    }
+
+    [Fact]
+    public void AlertsTellWhetherTheLlmDecided()
+    {
+        Assert.Null(AnomalyEvaluator.Step(null, Result, Uncertain with { Score = 0.9 }, 7.1)!.Alert.Escalation);
+
+        var fallback = AnomalyEvaluator.Step(null, Result, Uncertain, 7.1,
+            new EscalationOutcome(EscalationOutcomes.Fallback, null, "bez decyzji LLM (limit), werdykt ML"))!.Alert;
+        Assert.Equal(EscalationOutcomes.Fallback, fallback.Escalation);
+
+        // The LLM confirming an open episode later marks it as decided by the LLM.
+        AnomalyEvaluator.Step(fallback, Result with { Timestamp = Now.AddSeconds(15) }, Uncertain, 7.3,
+            new EscalationOutcome(EscalationOutcomes.Llm, "gpt-test", "decyzja LLM"));
+        Assert.Equal((EscalationOutcomes.Llm, "gpt-test"), (fallback.Escalation, fallback.EscalationModel));
     }
 
     private static async Task<(ServiceProvider Services, FakeProvider Provider)> SetUpAsync(string fallback, string deviceName)
@@ -73,7 +90,7 @@ public class EscalationTests
         return (sp, provider);
     }
 
-    private static async Task<(AiFinding? Finding, string? Note)> DecideAsync(ServiceProvider sp)
+    private static async Task<(AiFinding? Finding, EscalationOutcome? Outcome)> DecideAsync(ServiceProvider sp)
     {
         await using var scope = sp.CreateAsyncScope();
         var settings = await scope.ServiceProvider.GetRequiredService<AppDbContext>().AiSettings.AsNoTracking().SingleAsync();
@@ -92,7 +109,8 @@ public class EscalationTests
         var (finding, note) = await DecideAsync(sp);
 
         Assert.False(finding!.IsAnomaly);
-        Assert.Contains("Wahanie w normie pracy", note);
+        Assert.Contains("Wahanie w normie pracy", note!.Note);
+        Assert.Equal((EscalationOutcomes.Llm, "gpt-test"), (note.Kind, note.Model));
         var messages = System.Text.Json.Nodes.JsonNode.Parse(provider.Requests.Single().Body)!["messages"]!.AsArray();
         var system = messages[0]!["content"]!.GetValue<string>();
         var prompt = messages[1]!["content"]!.GetValue<string>();
@@ -113,7 +131,8 @@ public class EscalationTests
             provider.Answer("""{"error":{"message":"overloaded"}}""", HttpStatusCode.ServiceUnavailable);
             var (finding, note) = await DecideAsync(keep);
             Assert.Equal(Uncertain, finding);
-            Assert.Null(note);
+            Assert.Equal(EscalationOutcomes.Fallback, note!.Kind);
+            Assert.Contains("overloaded", note.Note);
         }
 
         var (skip, provider2) = await SetUpAsync(EscalationFallbacks.Skip, "Pompa");

@@ -109,7 +109,10 @@ replaces the ML one in the alert rule, the Polish reason is appended to the aler
 to the e-mail), and the decision is published to `ai.results` as model `llm-<model id>`, so ingest
 stores it in `ai_results` next to the ML result (the API ignores those results when they come back).
 Without a decision — a limit or cooldown, a provider error, an unreadable answer — the fallback of
-the settings applies (keep the ML verdict, or skip the finding), always logged. Platform text in
+the settings applies (keep the ML verdict, or skip the finding), always logged. Each AI alert records it
+in `escalation`: null (the ML verdict was sure), `llm` (the LLM decided, `escalationModel` names it)
+or `fallback` (sent, no decision, the ML verdict stood); the alerts page filters by it (Próg / ML /
+ML → LLM / ML (bez LLM)). An LLM "no anomaly" leaves no alert, only its `llm-…` result. Platform text in
 the prompt is wrapped in `<dane>` and the system prompt forbids following instructions found
 there; the escalation has no tools, so injected text can at most sway one verdict.
 

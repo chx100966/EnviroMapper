@@ -11,6 +11,7 @@ import { formatDateTime, formatValue, plural } from '../lib/format'
 import { downloadCsv } from '../lib/download'
 import type { Cell } from '../lib/csv'
 import { useStoredState, useTimeRange } from '../lib/hooks'
+import { originLabel } from '../lib/alertOrigin'
 import { useAlerts, useDevices, useModes } from '../lib/queries'
 import { resolveRange, type TimeRange } from '../lib/timeRange'
 
@@ -46,7 +47,6 @@ const DEFAULT_CONFIG: ReportConfig = {
 /** Alerts listed in the history, newest first; more would make the printout unreadable. */
 const MAX_ALERTS = 200
 
-const sourceLabel = { threshold: 'Próg', ai: 'AI' }
 const toggle = <T,>(list: T[], item: T) => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item])
 
 /**
@@ -153,7 +153,7 @@ export function ReportsPage() {
           a.startedAt,
           deviceName.get(a.deviceId) ?? a.deviceId,
           a.sensor,
-          sourceLabel[a.source],
+          originLabel(a),
           a.message,
           a.status,
           a.resolvedAt,
@@ -314,7 +314,7 @@ export function ReportsPage() {
                                 {deviceName.get(a.deviceId) ?? a.deviceId}
                               </Link>
                             </td>
-                            <td>{sourceLabel[a.source]}</td>
+                            <td>{originLabel(a)}</td>
                             <td>{a.message}</td>
                             <td>
                               <AlertStatusBadge status={a.status} />
@@ -357,7 +357,7 @@ function ModeSection({ report: r, has }: { report: ModeReport; has: (s: Section)
           {plural(readings, 'odczyt', 'odczyty', 'odczytów')}.{' '}
           {r.alerts.total === 0
             ? 'Bez alertów.'
-            : `Alerty: ${r.alerts.total} (z progów ${r.alerts.threshold}, z AI ${r.alerts.ai}), nadal otwarte: ${r.alerts.open}.`}
+            : `Alerty: ${r.alerts.total} (z progów ${r.alerts.threshold}, z modeli ML ${r.alerts.ai}), nadal otwarte: ${r.alerts.open}.`}
           {silent.length > 0 && ` Bez odczytów w tym okresie: ${silent.map((d) => d.name).join(', ')}.`}
         </p>
       )}

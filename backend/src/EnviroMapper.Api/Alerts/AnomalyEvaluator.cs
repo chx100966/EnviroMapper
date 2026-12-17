@@ -22,7 +22,7 @@ public sealed class AnomalyEvaluator(AppDbContext db, TelemetryQueries telemetry
     private static readonly CultureInfo Polish = CultureInfo.GetCultureInfo("pl-PL");
 
     /// <summary>Pure episode step for one finding; changes <paramref name="current"/> in place. Null: nothing to do.</summary>
-    public static ThresholdEvaluator.Change? Step(Alert? current, ValidatedAiResult result, AiFinding finding, double reading, string? note = null)
+    public static ThresholdEvaluator.Change? Step(Alert? current, ValidatedAiResult result, AiFinding finding, double reading, EscalationOutcome? escalation = null)
     {
         if (current is not null && result.Timestamp <= current.LastSeenAt)
         {
@@ -49,10 +49,12 @@ public sealed class AnomalyEvaluator(AppDbContext db, TelemetryQueries telemetry
                     Message = string.Format(Polish, "{0}: anomalia przy {1:0.##} {2} (model {3}, wynik {4:0.00})",
                         sensor?.Label ?? finding.Sensor, reading, sensor?.Unit ?? "", result.Model, score).Replace("  ", " "),
                 };
-                if (note is not null)
+                if (escalation is not null)
                 {
-                    alert.Message = $"{alert.Message}; {note}";
+                    alert.Message = $"{alert.Message}; {escalation.Note}";
                     alert.Message = alert.Message.Length > 512 ? alert.Message[..512] : alert.Message;
+                    alert.Escalation = escalation.Kind;
+                    alert.EscalationModel = escalation.Model;
                 }
                 return new ThresholdEvaluator.Change(alert, Opened: true, Resolved: false);
             }
@@ -64,6 +66,12 @@ public sealed class AnomalyEvaluator(AppDbContext db, TelemetryQueries telemetry
             }
             current.LastValue = reading;
             current.LastSeenAt = result.Timestamp;
+            // An episode the LLM confirmed later counts as delegated too.
+            if (escalation is { Kind: EscalationOutcomes.Llm } && current.Escalation != EscalationOutcomes.Llm)
+            {
+                current.Escalation = escalation.Kind;
+                current.EscalationModel = escalation.Model;
+            }
             return new ThresholdEvaluator.Change(current, Opened: false, Resolved: false);
         }
 
@@ -104,18 +112,18 @@ public sealed class AnomalyEvaluator(AppDbContext db, TelemetryQueries telemetry
                 logger.LogWarning("No reading of {Device}/{Sensor} at {Time} for an AI result", result.DeviceId, finding.Sensor, result.Timestamp);
                 continue;
             }
-            string? note = null;
+            EscalationOutcome? outcome = null;
             if (Escalation.Applies(settings, result.Model, finding))
             {
                 var recent = await telemetry.SeriesAsync(result.DeviceId, result.Timestamp.AddMinutes(-30), result.Timestamp.AddSeconds(1), finding.Sensor);
-                (var decided, note) = await escalation.DecideAsync(settings, result, finding, reading, recent.Series.FirstOrDefault()?.Points ?? [], cancellationToken);
+                (var decided, outcome) = await escalation.DecideAsync(settings, result, finding, reading, recent.Series.FirstOrDefault()?.Points ?? [], cancellationToken);
                 if (decided is null)
                 {
                     continue;
                 }
                 finding = decided;
             }
-            var change = Step(active.FirstOrDefault(a => a.Sensor == finding.Sensor), result, finding, reading, note);
+            var change = Step(active.FirstOrDefault(a => a.Sensor == finding.Sensor), result, finding, reading, outcome);
             if (change is null)
             {
                 continue;
