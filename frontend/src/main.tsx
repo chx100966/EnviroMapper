@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ApiError } from './api/client'
 import { AuthProvider } from './auth/AuthContext'
 import App from './App'
+import '@fontsource-variable/atkinson-hyperlegible-next/wght.css'
 import './index.css'
 
 const queryClient = new QueryClient({

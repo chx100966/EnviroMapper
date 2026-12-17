@@ -1,7 +1,8 @@
 # EnviroMapper — web app
 
 React 19 + TypeScript (Vite), TanStack Query, React Router, Recharts, SignalR for the live feed.
-The UI is in Polish. The app calls the API at `/api` on its own origin: in development Vite forwards
+The UI is in Polish. Type: Atkinson Hyperlegible Next (self-hosted via Fontsource, no font CDN).
+`Ctrl K` (`⌘K`) opens quick jump to any page or device; on phones the menu is a drawer. The app calls the API at `/api` on its own origin: in development Vite forwards
 `/api` to the API (vite.config.ts), in the container nginx does (nginx.conf.template), in AWS
 CloudFront does.
 
