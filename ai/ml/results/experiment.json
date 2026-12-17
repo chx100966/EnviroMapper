@@ -1,0 +1,323 @@
+{
+  "agriculture": {
+    "thresholds": {
+      "soil_moisture": {
+        "precision": 0.976998904709748,
+        "recall": 0.2526912181303116,
+        "f1": 0.4015304974116588,
+        "recall_spike": 1.0,
+        "recall_drift": 0.5453333333333333,
+        "recall_stuck": 0.0,
+        "recall_noise": 0.09353507565337002,
+        "episodes_detected": 0.6538461538461539,
+        "false_alarms_per_day": 0.4761904761904762
+      },
+      "temperature": {
+        "precision": 0.3197278911564626,
+        "recall": 0.16395348837209303,
+        "f1": 0.2167563412759416,
+        "recall_spike": 0.5,
+        "recall_drift": 0.1746276322547509,
+        "recall_stuck": 0.164,
+        "recall_noise": 0.06751054852320675,
+        "episodes_detected": 0.43478260869565216,
+        "false_alarms_per_day": 6.825396825396826
+      },
+      "humidity": {
+        "precision": 0.014647137150466045,
+        "recall": 0.009977324263038548,
+        "f1": 0.011869436201780416,
+        "recall_spike": 0.5,
+        "recall_drift": 0.016101694915254237,
+        "recall_stuck": 0.0,
+        "recall_noise": 0.0017421602787456446,
+        "episodes_detected": 0.23529411764705882,
+        "false_alarms_per_day": 10.634920634920634
+      }
+    },
+    "baseline-trend": {
+      "soil_moisture": {
+        "precision": 0.8877284595300261,
+        "recall": 0.09631728045325778,
+        "f1": 0.1737797086634296,
+        "recall_spike": 1.0,
+        "recall_drift": 0.0,
+        "recall_stuck": 0.0,
+        "recall_noise": 0.4594222833562586,
+        "episodes_detected": 0.5384615384615384,
+        "false_alarms_per_day": 2.5396825396825395
+      },
+      "temperature": {
+        "precision": 0.38524590163934425,
+        "recall": 0.01366279069767442,
+        "f1": 0.026389668725435148,
+        "recall_spike": 1.0,
+        "recall_drift": 0.0,
+        "recall_stuck": 0.0,
+        "recall_noise": 0.1729957805907173,
+        "episodes_detected": 0.391304347826087,
+        "false_alarms_per_day": 5.238095238095238
+      },
+      "humidity": {
+        "precision": 0.47282608695652173,
+        "recall": 0.03945578231292517,
+        "f1": 0.07283382168271244,
+        "recall_spike": 1.0,
+        "recall_drift": 0.0,
+        "recall_stuck": 0.0,
+        "recall_noise": 0.1445993031358885,
+        "episodes_detected": 0.5882352941176471,
+        "false_alarms_per_day": 5.396825396825397
+      }
+    },
+    "ML": {
+      "soil_moisture": {
+        "precision": 0.986444212721585,
+        "recall": 0.8039660056657224,
+        "f1": 0.8859060402684564,
+        "recall_spike": 0.6666666666666666,
+        "recall_drift": 0.5986666666666667,
+        "recall_stuck": 0.9645335389360061,
+        "recall_noise": 0.9422283356258597,
+        "episodes_detected": 0.9230769230769231,
+        "false_alarms_per_day": 3.174603174603175
+      },
+      "temperature": {
+        "precision": 0.8973048327137546,
+        "recall": 0.5613372093023256,
+        "f1": 0.6906294706723891,
+        "recall_spike": 0.8333333333333334,
+        "recall_drift": 0.2532100667693888,
+        "recall_stuck": 0.976,
+        "recall_noise": 0.8987341772151899,
+        "episodes_detected": 0.9130434782608695,
+        "false_alarms_per_day": 6.666666666666667
+      },
+      "humidity": {
+        "precision": 0.6269252709640616,
+        "recall": 0.4984126984126984,
+        "f1": 0.5553309752400202,
+        "recall_spike": 1.0,
+        "recall_drift": 0.1152542372881356,
+        "recall_stuck": 0.9821029082774049,
+        "recall_noise": 0.9059233449477352,
+        "episodes_detected": 0.8823529411764706,
+        "false_alarms_per_day": 15.714285714285715
+      }
+    }
+  },
+  "industry": {
+    "thresholds": {
+      "vibration": {
+        "precision": 0.22012281530467642,
+        "recall": 0.21504383940932165,
+        "f1": 0.21755368814192344,
+        "recall_spike": 0.8333333333333334,
+        "recall_drift": 0.3241650294695481,
+        "recall_stuck": 0.13150684931506848,
+        "recall_noise": 0.0847457627118644,
+        "episodes_detected": 0.75,
+        "false_alarms_per_day": 25.873015873015873
+      },
+      "temperature": {
+        "precision": 0.653400188028831,
+        "recall": 0.4172503502101261,
+        "f1": 0.5092818759159746,
+        "recall_spike": 1.0,
+        "recall_drift": 0.565565886502084,
+        "recall_stuck": 0.15402124430955993,
+        "recall_noise": 0.2007233273056058,
+        "episodes_detected": 0.7931034482758621,
+        "false_alarms_per_day": 13.015873015873016
+      },
+      "pressure": {
+        "precision": 0.3275747508305648,
+        "recall": 0.3377869133264817,
+        "f1": 0.33260246247259234,
+        "recall_spike": 1.0,
+        "recall_drift": 0.5743555849306015,
+        "recall_stuck": 0.0,
+        "recall_noise": 0.17492260061919504,
+        "episodes_detected": 0.782608695652174,
+        "false_alarms_per_day": 57.46031746031746
+      }
+    },
+    "baseline-trend": {
+      "vibration": {
+        "precision": 0.671875,
+        "recall": 0.019843101061375174,
+        "f1": 0.03854773644105782,
+        "recall_spike": 1.0,
+        "recall_drift": 0.0,
+        "recall_stuck": 0.0,
+        "recall_noise": 0.08958837772397095,
+        "episodes_detected": 0.55,
+        "false_alarms_per_day": 1.1111111111111112
+      },
+      "temperature": {
+        "precision": 0.3050314465408805,
+        "recall": 0.019411646988192914,
+        "f1": 0.036500470366886174,
+        "recall_spike": 1.0,
+        "recall_drift": 0.0,
+        "recall_stuck": 0.0,
+        "recall_noise": 0.162748643761302,
+        "episodes_detected": 0.4482758620689655,
+        "false_alarms_per_day": 10.158730158730158
+      },
+      "pressure": {
+        "precision": 0.5238095238095238,
+        "recall": 0.011305241521068859,
+        "f1": 0.022132796780684104,
+        "recall_spike": 1.0,
+        "recall_drift": 0.0,
+        "recall_stuck": 0.0,
+        "recall_noise": 0.04489164086687306,
+        "episodes_detected": 0.391304347826087,
+        "false_alarms_per_day": 1.5873015873015874
+      }
+    },
+    "ML": {
+      "vibration": {
+        "precision": 0.7328519855595668,
+        "recall": 0.5620673742501153,
+        "f1": 0.6361974405850092,
+        "recall_spike": 0.8333333333333334,
+        "recall_drift": 0.14734774066797643,
+        "recall_stuck": 0.9602739726027397,
+        "recall_noise": 0.8765133171912833,
+        "episodes_detected": 0.95,
+        "false_alarms_per_day": 16.666666666666668
+      },
+      "temperature": {
+        "precision": 0.8569338794616735,
+        "recall": 0.5861516910146087,
+        "f1": 0.6961378490790255,
+        "recall_spike": 0.8571428571428571,
+        "recall_drift": 0.3642193010580314,
+        "recall_stuck": 0.9825493171471927,
+        "recall_noise": 0.8896925858951176,
+        "episodes_detected": 0.9655172413793104,
+        "false_alarms_per_day": 9.523809523809524
+      },
+      "pressure": {
+        "precision": 0.9489456159822419,
+        "recall": 0.5858170606372045,
+        "f1": 0.7244227917814022,
+        "recall_spike": 1.0,
+        "recall_drift": 0.30204890945142104,
+        "recall_stuck": 0.9695767195767195,
+        "recall_noise": 0.7987616099071208,
+        "episodes_detected": 0.9565217391304348,
+        "false_alarms_per_day": 2.380952380952381
+      }
+    }
+  },
+  "weather": {
+    "thresholds": {
+      "temperature": {
+        "precision": 0.4170673076923077,
+        "recall": 0.3717857142857143,
+        "f1": 0.3931268882175227,
+        "recall_spike": 1.0,
+        "recall_drift": 0.5853658536585366,
+        "recall_stuck": 0.0,
+        "recall_noise": 0.183206106870229,
+        "episodes_detected": 0.68,
+        "false_alarms_per_day": 7.301587301587301
+      },
+      "pressure": {
+        "precision": 1.0,
+        "recall": 0.05021141649048626,
+        "f1": 0.09562154001006543,
+        "recall_spike": 1.0,
+        "recall_drift": 0.2956521739130435,
+        "recall_stuck": 0.0,
+        "recall_noise": 0.040740740740740744,
+        "episodes_detected": 0.65,
+        "false_alarms_per_day": 0.0
+      },
+      "wind_speed": {
+        "precision": 0.4770164787510841,
+        "recall": 0.2824858757062147,
+        "f1": 0.3548387096774194,
+        "recall_spike": 1.0,
+        "recall_drift": 0.45601617795753285,
+        "recall_stuck": 0.0,
+        "recall_noise": 0.16730038022813687,
+        "episodes_detected": 0.88,
+        "false_alarms_per_day": 12.380952380952381
+      }
+    },
+    "baseline-trend": {
+      "temperature": {
+        "precision": 0.3360655737704918,
+        "recall": 0.014642857142857143,
+        "f1": 0.02806297056810404,
+        "recall_spike": 1.0,
+        "recall_drift": 0.0,
+        "recall_stuck": 0.0,
+        "recall_noise": 0.24427480916030533,
+        "episodes_detected": 0.44,
+        "false_alarms_per_day": 4.285714285714286
+      },
+      "pressure": {
+        "precision": 0.828080229226361,
+        "recall": 0.15274841437632136,
+        "f1": 0.25792057117358325,
+        "recall_spike": 1.0,
+        "recall_drift": 0.0,
+        "recall_stuck": 0.0,
+        "recall_noise": 0.5259259259259259,
+        "episodes_detected": 0.6,
+        "false_alarms_per_day": 3.6507936507936507
+      },
+      "wind_speed": {
+        "precision": 0.232,
+        "recall": 0.029789419619928096,
+        "f1": 0.05279927173418298,
+        "recall_spike": 1.0,
+        "recall_drift": 0.0,
+        "recall_stuck": 0.0,
+        "recall_noise": 0.08935361216730038,
+        "episodes_detected": 0.72,
+        "false_alarms_per_day": 4.444444444444445
+      }
+    },
+    "ML": {
+      "temperature": {
+        "precision": 0.9304694419840567,
+        "recall": 0.7503571428571428,
+        "f1": 0.8307631474891262,
+        "recall_spike": 0.8888888888888888,
+        "recall_drift": 0.6155632984901278,
+        "recall_stuck": 0.9637526652452025,
+        "recall_noise": 0.9847328244274809,
+        "episodes_detected": 0.96,
+        "false_alarms_per_day": 5.8730158730158735
+      },
+      "pressure": {
+        "precision": 0.9173086800205444,
+        "recall": 0.9439746300211417,
+        "f1": 0.9304506381870279,
+        "recall_spike": 0.6,
+        "recall_drift": 0.8478260869565217,
+        "recall_stuck": 0.9615040286481648,
+        "recall_noise": 0.9518518518518518,
+        "episodes_detected": 0.9,
+        "false_alarms_per_day": 3.015873015873016
+      },
+      "wind_speed": {
+        "precision": 0.7437027707808564,
+        "recall": 0.6065742167437083,
+        "f1": 0.6681753889674682,
+        "recall_spike": 0.9090909090909091,
+        "recall_drift": 0.28311425682507585,
+        "recall_stuck": 0.9572446555819477,
+        "recall_noise": 0.9277566539923955,
+        "episodes_detected": 0.96,
+        "false_alarms_per_day": 12.380952380952381
+      }
+    }
+  }
+}

@@ -22,3 +22,11 @@ def test_classification_scores_and_recall_per_kind():
     assert scores["recall"] == 2 / 3
     assert scores["recall_spike"] == 1 and scores["recall_drift"] == 0.5
     assert "recall_stuck" not in scores
+
+
+def test_episodes_count_detections_and_false_alarms():
+    kinds = np.array([0, 2, 2, 0, 0, 3, 3, 0, 0, 0])
+    predicted = np.array([0, 0, 1, 0, 0, 0, 0, 1, 1, 0], dtype=bool)
+    scores = metrics.episodes(kinds, predicted, days=2)
+    assert scores == {"episodes_detected": 0.5, "false_alarms_per_day": 0.5}
+    assert metrics.runs(np.array([1, 1, 0, 1], dtype=bool)) == [(0, 2), (3, 4)]
