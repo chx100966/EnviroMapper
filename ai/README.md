@@ -157,6 +157,16 @@ minutes. MAE and RMSE go to `ml/results/<mode>.json` with the classifier's score
 every sensor (weather temperature: MAE 1.32 °C against 1.69 °C), while extending the short trend
 an hour ahead is 3–4 times worse than either.
 
+### Experiment: AI vs thresholds
+
+`python -m ml.experiment` (trains first if the models are missing, ~10 s) scores three detectors
+on the test part of every set — the tuned thresholds, the untrained `baseline-trend` detector of
+the analytics service, and the trained classifiers — per reading (precision, recall, F1, recall
+per anomaly kind) and per episode (share of anomaly episodes detected, false alarms per day), adds
+the forecast comparison, and writes the tables with the verdict on the hypothesis to
+[results/experiment.md](ml/results/experiment.md). Current result: mean F1 0.735 for the models
+against 0.281 for thresholds; 93 % of anomaly episodes detected against 65 %.
+
 ## Tests
 
 ```bash
