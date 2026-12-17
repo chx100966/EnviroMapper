@@ -75,16 +75,23 @@ and then jumps 8 standard deviations up or down (a spike or a dropout) for that 
 
 `analytics/` reads every validated reading from `telemetry.validated` (its own durable queue
 `ai.telemetry`) and publishes one [schemas/ai](../schemas/ai/README.md) message per reading to
-`ai.results`, model `baseline-trend@1` ([detector.py](analytics/detector.py)):
+`ai.results`:
 
-- **anomaly** per sensor: how far the reading jumps from the last accepted one, in standard
-  deviations of the recent steps (estimated from their median, so a past spike doesn't blunt it).
-  10 or more is an anomaly (score 0.5 there, towards 1 above); the simulator's faults are 40 or
-  more. The spike stays out of the history; after 3 anomalies in a row the new level is accepted.
-- **prediction** per sensor: a linear trend over the last 40 readings, 5 minutes ahead.
+- **trained models** ([models.py](analytics/models.py)), model `<mode>-ml@1`, for every mode with
+  a model file in `MODELS_DIR` (default `ai/models`, from `python -m ml.train`; the Docker image
+  trains them at build time): per sensor the classifier's anomaly probability as `score`
+  (`isAnomaly` from 0.5) and the forecast an hour ahead. Each sensor needs half an hour of
+  readings (120) before its first verdict.
+- **baseline** `baseline-trend@1` ([detector.py](analytics/detector.py)) for modes without a model:
+  - **anomaly** per sensor: how far the reading jumps from the last accepted one, in standard
+    deviations of the recent steps (estimated from their median, so a past spike doesn't blunt
+    it). 10 or more is an anomaly (score 0.5 there, towards 1 above); the simulator's faults are
+    40 or more. The spike stays out of the history; after 3 anomalies in a row the new level is
+    accepted.
+  - **prediction** per sensor: a linear trend over the last 40 readings, 5 minutes ahead. No
+    verdicts for the first 12 readings of a sensor.
 
-No verdicts for the first 12 readings of a sensor, and the history lives in memory, so a restart
-warms up again (about 3 minutes at the default interval).
+The history lives in memory, so a restart warms up again.
 
 ```bash
 docker compose up -d --build analytics     # with the rest of the stack
@@ -170,7 +177,7 @@ against 0.281 for thresholds; 93 % of anomaly episodes detected against 65 %.
 ## Tests
 
 ```bash
-pytest          # messages against schemas/telemetry and schemas/ai, MQTT settings, CLI, detector
+pytest          # schemas, MQTT settings, CLI, detectors, datasets, features, training, AI pipeline
 ruff check .
 ```
 
