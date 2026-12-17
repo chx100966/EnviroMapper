@@ -119,6 +119,7 @@ api.MapUserEndpoints();
 api.MapDeviceEndpoints();
 api.MapAlertEndpoints();
 api.MapReportEndpoints();
+api.MapDashboardEndpoints();
 api.MapHub<TelemetryHub>("/hubs/telemetry");
 
 app.Run();

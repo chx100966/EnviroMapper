@@ -84,3 +84,20 @@ public sealed class Alert
     public Guid? AcknowledgedBy { get; set; }
     public DateTimeOffset? AcknowledgedAt { get; set; }
 }
+
+/// <summary>
+/// A dashboard saved on the server: its panels (queries, chart types, layout) as JSON the frontend
+/// owns. Private to its owner unless Shared; admins see and edit all.
+/// </summary>
+public sealed class Dashboard
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public required string Name { get; set; }
+    public string? Description { get; set; }
+    public Guid OwnerId { get; set; }
+    public bool Shared { get; set; }
+    /// <summary>JSON object with a "panels" array (jsonb).</summary>
+    public required string Definition { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+}

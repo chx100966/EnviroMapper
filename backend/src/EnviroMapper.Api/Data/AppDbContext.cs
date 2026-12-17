@@ -2,13 +2,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EnviroMapper.Api.Data;
 
-/// <summary>The enviromapper_app database (users, devices, thresholds, alerts). EF Core migrations in Data/Migrations.</summary>
+/// <summary>The enviromapper_app database (users, devices, thresholds, alerts, dashboards). EF Core migrations in Data/Migrations.</summary>
 public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
 {
     public DbSet<User> Users => Set<User>();
     public DbSet<Device> Devices => Set<Device>();
     public DbSet<Threshold> Thresholds => Set<Threshold>();
     public DbSet<Alert> Alerts => Set<Alert>();
+    public DbSet<Dashboard> Dashboards => Set<Dashboard>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
@@ -49,6 +50,16 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.Property(a => a.Status).HasMaxLength(32);
             e.Property(a => a.Kind).HasMaxLength(16);
             e.Property(a => a.Message).HasMaxLength(512);
+        });
+
+        model.Entity<Dashboard>(e =>
+        {
+            e.ToTable("dashboards");
+            e.HasIndex(d => d.OwnerId);
+            e.Property(d => d.Name).HasMaxLength(128);
+            e.Property(d => d.Description).HasMaxLength(512);
+            e.Property(d => d.Definition).HasColumnType("jsonb");
+            e.HasOne<User>().WithMany().HasForeignKey(d => d.OwnerId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 }
