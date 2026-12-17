@@ -1,0 +1,61 @@
+{
+  "forecast": {
+    "soil_moisture": {
+      "params": {
+        "learning_rate": 0.05,
+        "max_leaf_nodes": 15
+      },
+      "cv_mae": 2.0643300620450202,
+      "model": {
+        "mae": 1.143736732133318,
+        "rmse": 1.4985232528520092
+      },
+      "persistence": {
+        "mae": 1.3597522747447848,
+        "rmse": 2.3667247104323623
+      },
+      "linear_trend": {
+        "mae": 4.328710056905573,
+        "rmse": 10.065835730970322
+      }
+    },
+    "temperature": {
+      "params": {
+        "learning_rate": 0.05,
+        "max_leaf_nodes": 15
+      },
+      "cv_mae": 1.425882518900911,
+      "model": {
+        "mae": 1.3632323622149203,
+        "rmse": 1.7661196629915135
+      },
+      "persistence": {
+        "mae": 1.7929291500221927,
+        "rmse": 2.447617032166552
+      },
+      "linear_trend": {
+        "mae": 5.228250511200826,
+        "rmse": 7.75191766541092
+      }
+    },
+    "humidity": {
+      "params": {
+        "learning_rate": 0.05,
+        "max_leaf_nodes": 15
+      },
+      "cv_mae": 3.9713273961504956,
+      "model": {
+        "mae": 3.57489322120691,
+        "rmse": 4.470900254447886
+      },
+      "persistence": {
+        "mae": 4.1608191855304035,
+        "rmse": 5.454075653736792
+      },
+      "linear_trend": {
+        "mae": 12.154041298593745,
+        "rmse": 17.052210314013024
+      }
+    }
+  }
+}

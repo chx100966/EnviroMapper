@@ -1,0 +1,61 @@
+{
+  "forecast": {
+    "temperature": {
+      "params": {
+        "learning_rate": 0.05,
+        "max_leaf_nodes": 15
+      },
+      "cv_mae": 1.697636516768222,
+      "model": {
+        "mae": 1.3224526288177645,
+        "rmse": 1.692970958015872
+      },
+      "persistence": {
+        "mae": 1.6880989236573456,
+        "rmse": 2.33743620183948
+      },
+      "linear_trend": {
+        "mae": 5.450766025224654,
+        "rmse": 9.65352547700545
+      }
+    },
+    "pressure": {
+      "params": {
+        "learning_rate": 0.05,
+        "max_leaf_nodes": 15
+      },
+      "cv_mae": 4.7661875874306405,
+      "model": {
+        "mae": 1.5226623835960522,
+        "rmse": 1.970390215038923
+      },
+      "persistence": {
+        "mae": 1.5573188526409234,
+        "rmse": 2.3480539586901643
+      },
+      "linear_trend": {
+        "mae": 4.959471807550328,
+        "rmse": 8.764186245013933
+      }
+    },
+    "wind_speed": {
+      "params": {
+        "learning_rate": 0.05,
+        "max_leaf_nodes": 15
+      },
+      "cv_mae": 5.272709773030451,
+      "model": {
+        "mae": 4.786254123078281,
+        "rmse": 5.9545704115859746
+      },
+      "persistence": {
+        "mae": 5.938497281402575,
+        "rmse": 7.556089736979927
+      },
+      "linear_trend": {
+        "mae": 20.193545550377273,
+        "rmse": 26.83992619733695
+      }
+    }
+  }
+}
