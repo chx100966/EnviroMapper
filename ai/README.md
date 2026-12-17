@@ -129,6 +129,13 @@ service call the same function, so the model sees identical inputs in both.
 `python -m ml.explore` writes [results/eda.md](ml/results/eda.md): signal statistics, anomaly
 shares per kind, and the mutual information of each feature with the anomaly label.
 
+### Threshold baseline
+
+What the hypothesis compares the models with: a reading below min or above max is an anomaly,
+like the alarm thresholds of the app. `python -m ml.thresholds` fits min/max per sensor as the
+percentile pair (p, 100 − p) with the best F1 on the training part (so the baseline is tuned, not
+guessed) and scores it on the test part: [results/thresholds.json](ml/results/thresholds.json).
+
 ## Tests
 
 ```bash
