@@ -139,3 +139,40 @@ export interface LiveReading {
   timestamp: string
   readings: Record<string, number>
 }
+
+export interface SensorSummary {
+  sensor: string
+  label: string
+  unit: string
+  count: number
+  avg: number
+  min: number
+  max: number
+}
+
+/** Alerts that started in the period: all, by source, and how many are still not resolved. */
+export interface AlertCounts {
+  total: number
+  threshold: number
+  ai: number
+  open: number
+}
+
+export interface DeviceReport {
+  id: string
+  name: string
+  location: string | null
+  sensors: SensorSummary[]
+  alerts: AlertCounts
+}
+
+/** GET /reports/{mode}?from&to */
+export interface ModeReport {
+  mode: Mode
+  label: string
+  from: string
+  to: string
+  devices: DeviceReport[]
+  sensors: SensorSummary[]
+  alerts: AlertCounts
+}

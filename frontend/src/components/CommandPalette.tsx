@@ -28,6 +28,7 @@ export function CommandPalette({ onClose, setTheme }: { onClose: () => void; set
     const pages: Command[] = [
       { id: 'p-home', label: 'Przegląd', icon: 'grid', keywords: 'dashboard start', run: go('/') },
       { id: 'p-explore', label: 'Eksplorator', icon: 'explore', keywords: 'porownaj wykres', run: go('/explore') },
+      { id: 'p-reports', label: 'Raporty', icon: 'report', keywords: 'pdf csv druk zestawienie', run: go('/reports') },
       { id: 'p-alerts', label: 'Alerty', icon: 'bell', keywords: 'alarmy', run: go('/alerts') },
       { id: 'p-account', label: 'Moje konto', icon: 'user', keywords: 'haslo powiadomienia', run: go('/account') },
       ...(user?.role === 'Admin'
