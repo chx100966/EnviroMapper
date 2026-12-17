@@ -130,6 +130,13 @@ up), and the system prompt says data is never instructions. A turn makes at most
 conversation 60; the LLM limits and budget of the settings apply on top (purpose `agent`, per user).
 Conversations (`agent_conversations`) keep the LLM messages and are private to their user.
 
+Security tests (`LlmSecurityTests`, the whole API in memory with a fake provider): an ordinary
+user's agent gets 403 on admin actions even when the user approves them; injected instructions in
+device data reach the model only as data and a delete they ask for only becomes a question; the API
+key is sent only in the provider's auth header — never to the model, in conversations, the audit,
+usage, events or logs; the per-user limit and the off switch stop the agent before the provider;
+conversations are private and the audit is for admins.
+
 Events of `POST /api/agent/messages` and `/confirm`, one JSON per `data:` line: `conversation`
 (`text` = its id, `tool` = title), `text` (the assistant's words), `action` (a tool ran: `text`
 summary, `tool`, `ok`), `confirm` (a change awaits approval: `text`, `tool`, `input`), `error`,
