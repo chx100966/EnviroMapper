@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EnviroMapper.Api.Data;
 
-/// <summary>The enviromapper_app database (users, devices, thresholds, alerts, dashboards, encrypted secrets, AI settings). EF Core migrations in Data/Migrations.</summary>
+/// <summary>The enviromapper_app database (users, devices, thresholds, alerts, dashboards, encrypted secrets, AI settings, LLM usage). EF Core migrations in Data/Migrations.</summary>
 public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
 {
     public DbSet<User> Users => Set<User>();
@@ -14,6 +14,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
     public DbSet<AiSettings> AiSettings => Set<AiSettings>();
     public DbSet<SettingsAudit> SettingsAudit => Set<SettingsAudit>();
+    public DbSet<LlmUsage> LlmUsage => Set<LlmUsage>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
@@ -92,6 +93,16 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.HasIndex(x => x.At);
             e.Property(x => x.Area).HasMaxLength(32);
             e.Property(x => x.Change).HasMaxLength(1024);
+        });
+
+        model.Entity<LlmUsage>(e =>
+        {
+            e.ToTable("llm_usage");
+            e.HasIndex(x => new { x.Purpose, x.At });
+            e.Property(x => x.Purpose).HasMaxLength(16);
+            e.Property(x => x.Provider).HasMaxLength(32);
+            e.Property(x => x.Model).HasMaxLength(64);
+            e.Property(x => x.Error).HasMaxLength(512);
         });
     }
 }

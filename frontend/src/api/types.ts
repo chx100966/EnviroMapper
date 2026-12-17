@@ -199,8 +199,10 @@ export interface DashboardRequest {
 }
 
 /** GET /settings/ai (admin). The API key itself is never returned, only its mask. */
+export type AiProvider = 'none' | 'anthropic' | 'openai' | 'openrouter' | 'google'
+
 export interface AiSettings {
-  provider: 'none' | 'anthropic'
+  provider: AiProvider
   escalationModel: string
   agentModel: string
   escalationEnabled: boolean
@@ -212,6 +214,16 @@ export interface AiSettings {
   monthlyBudgetUsd: number
   apiKey: { hint: string; updatedAt: string } | null
   updatedAt: string
+}
+
+/** POST /settings/ai/test: one tiny request with the saved provider, key and escalation model. */
+export interface ConnectionTest {
+  ok: boolean
+  provider: AiProvider
+  model: string
+  latencyMs: number
+  reply: string | null
+  error: string | null
 }
 
 export interface SettingsAuditEntry {

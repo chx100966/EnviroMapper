@@ -1,16 +1,45 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError } from '../api/client'
-import type { AiSettings, SettingsAuditEntry } from '../api/types'
+import type { AiProvider, AiSettings, ConnectionTest, SettingsAuditEntry } from '../api/types'
 import { ErrorBox, Field } from '../components/Field'
 import { formatAgo, formatDateTime } from '../lib/format'
 
-/** Claude models offered in the lists, with their price per million tokens (input / output). */
-const MODELS = [
-  { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5', price: '0,10 / 0,50 USD' },
-  { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', price: '2 / 10 USD' },
-  { id: 'claude-opus-5-5', label: 'Claude Opus 5.5', price: '4 / 20 USD' },
-]
+interface ProviderInfo {
+  label: string
+  keyPlaceholder: string
+  /** Models offered in the list, with their price per million tokens (input / output). */
+  models: { id: string; label: string; price: string }[]
+  /** Example id for the free-text field. */
+  example: string
+}
+
+const PROVIDERS: Record<Exclude<AiProvider, 'none'>, ProviderInfo> = {
+  anthropic: {
+    label: 'Anthropic (Claude)',
+    keyPlaceholder: 'sk-ant-…',
+    models: [
+      { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5', price: '0,10 / 0,50 USD' },
+      { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', price: '2 / 10 USD' },
+      { id: 'claude-opus-5-5', label: 'Claude Opus 5.5', price: '4 / 20 USD' },
+    ],
+    example: 'claude-haiku-5-5',
+  },
+  openai: { label: 'OpenAI', keyPlaceholder: 'sk-…', models: [], example: 'gpt-5-mini' },
+  openrouter: {
+    label: 'OpenRouter',
+    keyPlaceholder: 'sk-or-…',
+    models: [],
+    example: 'vendor/model, np. z openrouter.ai/models',
+  },
+  google: { label: 'Google AI (Gemini)', keyPlaceholder: 'AIza…', models: [], example: 'gemini-3.8-flash' },
+}
+
+/** Model ids a provider starts with when picked: its first listed models, or empty to type in. */
+const defaultModels = (p: AiProvider) => {
+  const models = p === 'none' ? [] : PROVIDERS[p].models
+  return { escalationModel: models[0]?.id ?? '', agentModel: models[1]?.id ?? models[0]?.id ?? '' }
+}
 
 type Form = Omit<AiSettings, 'apiKey' | 'updatedAt'>
 
@@ -121,7 +150,7 @@ function KeyCard({ settings }: { settings: AiSettings }) {
             spellCheck={false}
             value={value}
             onChange={(e) => setValue(e.target.value)}
-            placeholder="sk-ant-…"
+            placeholder={settings.provider === 'none' ? '' : PROVIDERS[settings.provider].keyPlaceholder}
           />
         </Field>
         <button className="btn btn-primary" disabled={!value.trim() || save.isPending}>
@@ -141,29 +170,71 @@ function KeyCard({ settings }: { settings: AiSettings }) {
         )}
       </form>
       {!fieldError && <ErrorBox error={save.error ?? remove.error} />}
+      {settings.apiKey && settings.provider !== 'none' && <ConnectionTestRow />}
     </section>
   )
 }
 
-function ModelSelect({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
-  const known = MODELS.some((m) => m.id === value)
+/** Sends one tiny request with the saved provider, key and escalation model. */
+function ConnectionTestRow() {
+  const test = useMutation({ mutationFn: () => api<ConnectionTest>('/settings/ai/test', { method: 'POST' }) })
+  const result = test.data
+  return (
+    <div className="settings-row">
+      <button type="button" className="btn btn-ghost" disabled={test.isPending} onClick={() => test.mutate()}>
+        {test.isPending ? 'Testowanie…' : 'Testuj połączenie'}
+      </button>
+      {result && (
+        <p className={result.ok ? 'test-ok' : 'field-error'} role="status">
+          {result.ok
+            ? `Działa: ${result.model} odpowiedział „${result.reply ?? ''}” w ${result.latencyMs} ms.`
+            : `Błąd (${result.model}): ${result.error}`}
+        </p>
+      )}
+      <ErrorBox error={test.error} />
+    </div>
+  )
+}
+
+function ModelSelect({
+  provider,
+  value,
+  onChange,
+  label,
+  error,
+}: {
+  provider: AiProvider
+  value: string
+  onChange: (v: string) => void
+  label: string
+  error?: string
+}) {
+  const info = provider === 'none' ? undefined : PROVIDERS[provider]
+  const models = info?.models ?? []
+  const known = models.some((m) => m.id === value)
+  const price = models.find((m) => m.id === value)?.price
   return (
     <Field
       label={label}
-      hint={`Cena za milion tokenów (wejście / wyjście): ${MODELS.find((m) => m.id === value)?.price ?? 'zgodnie z cennikiem providera'}.`}
+      error={error}
+      hint={`Cena za milion tokenów (wejście / wyjście): ${price ?? 'zgodnie z cennikiem providera'}.`}
     >
-      <select
-        value={known ? value : 'other'}
-        onChange={(e) => onChange(e.target.value === 'other' ? '' : e.target.value)}
-      >
-        {MODELS.map((m) => (
-          <option key={m.id} value={m.id}>
-            {m.label}
-          </option>
-        ))}
-        <option value="other">Inny identyfikator…</option>
-      </select>
-      {!known && <input value={value} onChange={(e) => onChange(e.target.value)} placeholder="np. claude-haiku-5-5" />}
+      {models.length > 0 && (
+        <select
+          value={known ? value : 'other'}
+          onChange={(e) => onChange(e.target.value === 'other' ? '' : e.target.value)}
+        >
+          {models.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.label}
+            </option>
+          ))}
+          <option value="other">Inny identyfikator…</option>
+        </select>
+      )}
+      {!known && (
+        <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={`np. ${info?.example ?? ''}`} />
+      )}
     </Field>
   )
 }
@@ -209,9 +280,19 @@ function SettingsForm({ settings }: { settings: AiSettings }) {
       <h2>Provider i modele</h2>
       <div className="settings-grid">
         <Field label="Provider" error={err('provider')}>
-          <select value={form.provider} onChange={(e) => set('provider', e.target.value as Form['provider'])}>
+          <select
+            value={form.provider}
+            onChange={(e) => {
+              const provider = e.target.value as AiProvider
+              setForm({ ...form, provider, ...defaultModels(provider) })
+            }}
+          >
             <option value="none">Brak (AI wyłączone)</option>
-            <option value="anthropic">Anthropic (Claude)</option>
+            {Object.entries(PROVIDERS).map(([id, p]) => (
+              <option key={id} value={id}>
+                {p.label}
+              </option>
+            ))}
           </select>
         </Field>
       </div>
@@ -226,7 +307,13 @@ function SettingsForm({ settings }: { settings: AiSettings }) {
         Pytaj model językowy, gdy ML nie jest pewne
       </label>
       <div className="settings-grid">
-        <ModelSelect label="Model eskalacji" value={form.escalationModel} onChange={(v) => set('escalationModel', v)} />
+        <ModelSelect
+          label="Model eskalacji"
+          provider={form.provider}
+          error={err('escalationModel')}
+          value={form.escalationModel}
+          onChange={(v) => set('escalationModel', v)}
+        />
         <Field
           label="Niepewność od"
           error={err('uncertaintyMin')}
@@ -259,7 +346,13 @@ function SettingsForm({ settings }: { settings: AiSettings }) {
         Włącz agenta (raporty, analiza, zmiany dashboardów na polecenie użytkownika)
       </label>
       <div className="settings-grid">
-        <ModelSelect label="Model agenta" value={form.agentModel} onChange={(v) => set('agentModel', v)} />
+        <ModelSelect
+          label="Model agenta"
+          provider={form.provider}
+          error={err('agentModel')}
+          value={form.agentModel}
+          onChange={(v) => set('agentModel', v)}
+        />
       </div>
 
       <h3>Limity</h3>

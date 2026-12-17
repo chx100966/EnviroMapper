@@ -65,6 +65,7 @@ The OpenAPI document is at `/api/openapi/v1.json` in the Development environment
 | `GET /api/reports/{mode}?from&to` | signed in | report of one mode (default last 7 days, ≤ 366): per device and per sensor count/mean/min/max, alerts that started in the period by source (`threshold`/`ai`) and still open, plus the same for the whole mode |
 | `GET/POST /api/dashboards`, `GET/PUT/DELETE /api/dashboards/{id}` | signed in | dashboards saved on the server: `{name, description, shared, definition: {panels: [...]}}` (≤ 50 panels, ≤ 64 KiB). Private to the owner unless `shared`; others' private ones are 404; only the owner or an admin changes one |
 | `GET/PUT /api/settings/ai`, `PUT/DELETE /api/settings/ai/key`, `GET /api/settings/audit` | admin | AI settings: provider, models for ML escalation and the agent, uncertainty band, call limits, monthly budget. The API key is stored encrypted in the database (Data Protection, key ring in table `data_protection_keys`), never in env; reads return only its mask. Changes are audited without secret values |
+| `POST /api/settings/ai/test` | admin | one tiny request with the saved provider, key and escalation model: `ok`, `latencyMs`, `reply` or a readable `error` |
 | `GET /api/health` | anyone | both databases reachable |
 | `/api/hubs/telemetry` | signed in | SignalR: `reading` and `alert` events |
 
@@ -73,6 +74,13 @@ The OpenAPI document is at `/api/openapi/v1.json` in the Development environment
 A threshold alert opens on the first reading outside a sensor's threshold, follows the episode while
 readings stay outside (last and most extreme value), and resolves on the first reading back inside.
 Acknowledging only records that someone saw it.
+
+**LLM providers** (`Llm/`): one interface (`ILlmClient`: messages, tools, tool calls, token usage)
+with two adapters — `AnthropicClient` (Messages API, `anthropic-version: 2026-10-21`) and
+`OpenAiCompatibleClient` (Chat Completions format), which covers OpenAI, OpenRouter and Google AI
+(Gemini's OpenAI-compatible endpoint). `LlmService` picks the adapter from the AI settings, takes the
+key from the secret store (never env), and records every call in `llm_usage` (purpose, user,
+tokens, duration, error with the key scrubbed out).
 
 An AI alert (`source: ai`, `kind: anomaly`) follows the same episode rule on the AI results
 (`ai.validated`, [schemas/ai](../schemas/ai/README.md)) of registered devices: the first `isAnomaly: true`
