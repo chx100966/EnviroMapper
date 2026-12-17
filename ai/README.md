@@ -136,6 +136,22 @@ like the alarm thresholds of the app. `python -m ml.thresholds` fits min/max per
 percentile pair (p, 100 − p) with the best F1 on the training part (so the baseline is tuned, not
 guessed) and scores it on the test part: [results/thresholds.json](ml/results/thresholds.json).
 
+### Training
+
+```bash
+python -m ml.train                  # every mode, ~10 s each -> models/<mode>.joblib (git-ignored)
+python -m ml.train --mode weather
+```
+
+Per sensor, gradient-boosted trees (`HistGradientBoostingRegressor`) forecast the reading an
+hour ahead (as a change from the current one, trained on the clean signal). Hyperparameters are
+chosen by grid search with 3 forward-chaining folds (`TimeSeriesSplit`: each fold validates on
+data after the data it trained on) over the training part; the best model is scored on the test
+part against two baselines: persistence (the reading stays) and the linear trend of the last 10
+minutes. MAE and RMSE per sensor go to `ml/results/<mode>.json`; the model beats persistence on
+every sensor (weather temperature: MAE 1.32 °C against 1.69 °C), while extending the short trend
+an hour ahead is 3–4 times worse than either.
+
 ## Tests
 
 ```bash
