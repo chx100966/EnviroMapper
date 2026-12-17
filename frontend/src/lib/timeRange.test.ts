@@ -40,3 +40,12 @@ test('zoomOutRange doubles the span, capped and clamped to now', () => {
   const wide = zoomOutRange({ from: now - MAX_RANGE_MS, to: now }, now)
   assert.equal(Number(wide.to) - Number(wide.from), MAX_RANGE_MS)
 })
+
+test('aiWindow reaches half a span into the future only for a window that follows now', async () => {
+  const { aiWindow } = await import('./timeRange.ts')
+  const r = { from: now - 2 * hour, to: now }
+  assert.deepEqual(aiWindow({ from: 'now-2h', to: 'now' }, r), { from: now - 2 * hour, to: now + hour })
+  assert.deepEqual(aiWindow({ from: String(r.from), to: String(r.to) }, r), r)
+  const long = { from: now - MAX_RANGE_MS, to: now }
+  assert.equal(aiWindow({ from: 'now-90d', to: 'now' }, long).to, now)
+})

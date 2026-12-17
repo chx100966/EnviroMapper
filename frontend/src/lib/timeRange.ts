@@ -65,6 +65,12 @@ export const absolute = (range: AbsoluteRange): TimeRange => ({
   to: String(Math.round(range.to)),
 })
 
+/** How far past "now" a following window shows forecasts: half its span, within the API limit. */
+export function aiWindow(range: TimeRange, r: AbsoluteRange): AbsoluteRange {
+  if (!isRelative(range)) return r
+  return { from: r.from, to: Math.min(r.to + (r.to - r.from) / 2, r.from + MAX_RANGE_MS) }
+}
+
 /** Moves the window by half its span back (-1) or forward (+1), never past now. */
 export function shiftRange(range: AbsoluteRange, direction: -1 | 1, now = Date.now()): TimeRange {
   const span = range.to - range.from

@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../api/client'
 import type { Device, SensorInfo, Threshold } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
-import { ChartPanel } from '../components/ChartPanel'
+import { ChartPanel, type PanelAi } from '../components/ChartPanel'
 import { ErrorBox } from '../components/Field'
 import { Icon } from '../components/Icon'
 import { AlertStatusBadge, ModeBadge, OnlineBadge } from '../components/Status'
@@ -12,7 +12,7 @@ import { TimeRangePicker } from '../components/TimeRangePicker'
 import { useLive } from '../live/LiveTelemetry'
 import { formatAgo, formatDateTime, formatValue, isOnline, modeLabel } from '../lib/format'
 import { useStoredState, useTimeRange } from '../lib/hooks'
-import { readingsQuery, useAlerts, useModes } from '../lib/queries'
+import { aiQuery, readingsQuery, useAlerts, useModes } from '../lib/queries'
 import { absolute, isRelative, resolveRange } from '../lib/timeRange'
 
 export function DevicePage() {
@@ -43,6 +43,7 @@ function DeviceView({ id }: { id: string }) {
     queryFn: () => api<Threshold[]>(`/devices/${encodeURIComponent(id)}/thresholds`),
   })
   const readings = useQuery(readingsQuery(id, range, time.refetchInterval))
+  const ai = useQuery(aiQuery(id, range, time.refetchInterval))
   const alerts = useAlerts('all', id)
 
   // Live: a following window of up to 6 h refetches on each reading of this device (<= 500 points).
@@ -53,7 +54,10 @@ function DeviceView({ id }: { id: string }) {
       subscribe((reading) => {
         if (reading.deviceId !== id) return
         queryClient.invalidateQueries({ queryKey: ['devices', id] })
-        if (followsLive) queryClient.invalidateQueries({ queryKey: ['readings', id, range.from, range.to] })
+        if (followsLive) {
+          queryClient.invalidateQueries({ queryKey: ['readings', id, range.from, range.to] })
+          queryClient.invalidateQueries({ queryKey: ['ai', id, range.from, range.to] })
+        }
       }),
     [subscribe, queryClient, id, range.from, range.to, followsLive],
   )
@@ -63,6 +67,20 @@ function DeviceView({ id }: { id: string }) {
   const d = device.data
   const sensors = modes?.find((m) => m.key === d.mode)?.sensors ?? []
   const visible = sensors.filter((s) => !hiddenPanels[s.key])
+  // shortcut: one forecast per sensor (the first model's); show several when a sensor gets more models.
+  const aiFor = (sensor: string): PanelAi | undefined => {
+    if (!ai.data) return undefined
+    const forecast = ai.data.predictions.find((p) => p.sensor === sensor)
+    return {
+      anomalies: ai.data.anomalies
+        .filter((a) => a.sensor === sensor)
+        .map((a) => ({ time: new Date(a.time).getTime(), score: a.score, model: a.model })),
+      forecast: forecast && {
+        model: forecast.model,
+        points: forecast.points.map((p) => ({ time: new Date(p.time).getTime(), value: p.value })),
+      },
+    }
+  }
   const explore = new URLSearchParams({
     from: range.from,
     to: range.to,
@@ -136,6 +154,7 @@ function DeviceView({ id }: { id: string }) {
               onZoom={(from, to) => setRange(absolute({ from, to }))}
               syncId={`device-${d.id}`}
               fetching={readings.isFetching}
+              ai={aiFor(s.key)}
             />
           ))}
           {visible.length === 0 && <p className="card empty">Wszystkie czujniki są ukryte — włącz je powyżej.</p>}

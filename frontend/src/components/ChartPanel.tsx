@@ -5,6 +5,7 @@ import {
   ComposedChart,
   Line,
   ReferenceArea,
+  ReferenceDot,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -23,6 +24,12 @@ export interface PanelSeries {
   points: SeriesPoint[]
 }
 
+/** Results of the AI models for a single-series panel. */
+export interface PanelAi {
+  anomalies: { time: number; score: number; model: string }[]
+  forecast?: { model: string; points: { time: number; value: number }[] }
+}
+
 interface PanelOptions {
   style: 'line' | 'area' | 'step'
   band: boolean
@@ -32,6 +39,7 @@ interface PanelOptions {
   height: 's' | 'm' | 'l'
   wide: boolean
   points: boolean
+  ai: boolean
 }
 
 const defaults: PanelOptions = {
@@ -43,6 +51,7 @@ const defaults: PanelOptions = {
   height: 'm',
   wide: false,
   points: false,
+  ai: true,
 }
 
 interface Props {
@@ -61,9 +70,36 @@ interface Props {
   /** Panels with the same syncId share the hover crosshair. */
   syncId?: string
   fetching?: boolean
+  /** Anomalies and forecast of the AI models (single-series panels). */
+  ai?: PanelAi
 }
 
 type Row = { t: number } & Record<string, number | [number, number] | undefined>
+
+/** Adds the forecast as its own column (f) on its own timestamps. */
+function withForecast(rows: Row[], forecast: PanelAi['forecast']): Row[] {
+  if (!forecast?.points.length) return rows
+  const byTime = new Map(rows.map((r) => [r.t, { ...r }]))
+  for (const p of forecast.points) byTime.set(p.time, { ...(byTime.get(p.time) ?? { t: p.time }), f: p.value })
+  return [...byTime.values()].sort((a, b) => a.t - b.t)
+}
+
+/**
+ * Where each anomaly is drawn: on the reading of the bucket that holds it (one marker per bucket,
+ * the highest score), or, with no reading there, as a vertical mark at its time (y undefined).
+ */
+function anomalyMarks(rows: Row[], anomalies: PanelAi['anomalies'], bucketMs: number) {
+  const marks = new Map<number, { t: number; y?: number; score: number; model: string }>()
+  for (const a of anomalies) {
+    const row = rows.find((r) => r.s0 !== undefined && a.time >= r.t && a.time < r.t + bucketMs)
+    const t = row?.t ?? a.time
+    const current = marks.get(t)
+    if (!current || a.score > current.score) {
+      marks.set(t, { t, y: row?.s0 as number | undefined, score: a.score, model: a.model })
+    }
+  }
+  return [...marks.values()]
+}
 
 interface Stats {
   last: number
@@ -130,8 +166,21 @@ const axisNumber = (v: number) => v.toLocaleString('pl-PL', { maximumFractionDig
  * screen. Display options are per panel and remembered in the browser.
  */
 export function ChartPanel(props: Props) {
-  const { title, subtitle, unit, series, threshold, from, to, bucketSeconds, storageKey, onZoom, syncId, fetching } =
-    props
+  const {
+    title,
+    subtitle,
+    unit,
+    series,
+    threshold,
+    from,
+    to,
+    bucketSeconds,
+    storageKey,
+    onZoom,
+    syncId,
+    fetching,
+    ai,
+  } = props
   const [options, setOptions] = useStoredState<PanelOptions>(storageKey, defaults)
   const [view, setView] = useState<'chart' | 'table'>('chart')
   const [menu, setMenu] = useState(false)
@@ -140,8 +189,13 @@ export function ChartPanel(props: Props) {
   const panel = useRef<HTMLElement>(null)
 
   const set = <K extends keyof PanelOptions>(key: K, value: PanelOptions[K]) => setOptions({ ...options, [key]: value })
-  const rows = toRows(series)
   const single = series.length === 1
+  const showAi = Boolean(ai) && single && options.ai
+  const baseRows = toRows(series)
+  const rows = showAi ? withForecast(baseRows, ai!.forecast) : baseRows
+  const marks = showAi ? anomalyMarks(baseRows, ai!.anomalies, bucketSeconds * 1000) : []
+  const forecastEnd = showAi ? (ai!.forecast?.points.at(-1)?.time ?? to) : to
+  const end = Math.max(to, forecastEnd)
   const firstStats = single ? stats(series[0].points) : null
   const yMin = parseLimit(options.yMin)
   const yMax = parseLimit(options.yMax)
@@ -175,6 +229,13 @@ export function ChartPanel(props: Props) {
           <p className="muted small">
             {subtitle ?? unit} ·{' '}
             {bucketSeconds >= 60 ? `średnia z ${bucketSeconds / 60} min` : `średnia z ${bucketSeconds} s`}
+            {showAi && ai!.anomalies.length > 0 && (
+              <span className="panel-ai-count">
+                {' '}
+                <span aria-hidden>▲</span> {ai!.anomalies.length}{' '}
+                {ai!.anomalies.length === 1 ? 'anomalia AI' : 'anomalie AI'}
+              </span>
+            )}
           </p>
         </div>
         {firstStats && (
@@ -321,6 +382,12 @@ export function ChartPanel(props: Props) {
                     <input type="checkbox" checked={options.wide} onChange={(e) => set('wide', e.target.checked)} />
                     Pełna szerokość
                   </label>
+                  {ai && single && (
+                    <label className="check">
+                      <input type="checkbox" checked={options.ai} onChange={(e) => set('ai', e.target.checked)} />
+                      Wyniki AI: anomalie i prognoza
+                    </label>
+                  )}
                   <button className="btn btn-ghost btn-small" onClick={() => setOptions(defaults)}>
                     Przywróć domyślne
                   </button>
@@ -396,14 +463,14 @@ export function ChartPanel(props: Props) {
                 dataKey="t"
                 type="number"
                 scale="time"
-                domain={[from, to]}
-                tickFormatter={(v: number) => formatAxisTime(v, to - from)}
+                domain={[from, end]}
+                tickFormatter={(v: number) => formatAxisTime(v, end - from)}
                 stroke="var(--axis)"
                 tick={{ fill: 'var(--text-secondary)', fontSize: 12 }}
                 minTickGap={40}
               />
               <YAxis
-                width={52}
+                width="auto"
                 domain={[yMin ?? 'auto', yMax ?? 'auto']}
                 allowDataOverflow={yMin !== null || yMax !== null}
                 stroke="var(--axis)"
@@ -418,6 +485,21 @@ export function ChartPanel(props: Props) {
                   return (
                     <div className="tooltip">
                       <div className="muted">{formatDateTime(row.t)}</div>
+                      {row.f !== undefined && (
+                        <div className="tooltip-row">
+                          <span className="swatch swatch-dashed" />
+                          <span className="tooltip-label">Prognoza</span>
+                          <strong>{formatValue(row.f as number, unit)}</strong>
+                        </div>
+                      )}
+                      {marks
+                        .filter((m) => m.t === row.t)
+                        .map((m) => (
+                          <div key="anomaly" className="tooltip-row tooltip-anomaly">
+                            <span aria-hidden>▲</span> Anomalia AI, pewność {formatValue(m.score * 100)}%
+                            <span className="muted"> ({m.model})</span>
+                          </div>
+                        ))}
                       {series.map((s, i) => {
                         const v = row[`s${i}`] as number | undefined
                         const band = row[`b${i}`] as [number, number] | undefined
@@ -512,6 +594,50 @@ export function ChartPanel(props: Props) {
                   }}
                 />
               ))}
+              {showAi && end > to && (
+                <ReferenceArea
+                  x1={to}
+                  x2={end}
+                  fill="var(--surface-3)"
+                  fillOpacity={0.6}
+                  ifOverflow="hidden"
+                  label={{ value: 'prognoza', position: 'insideTopLeft', fill: 'var(--text-secondary)', fontSize: 11 }}
+                />
+              )}
+              {showAi && ai!.forecast && (
+                <Line
+                  dataKey="f"
+                  stroke="var(--series-2)"
+                  strokeWidth={2}
+                  strokeDasharray="5 4"
+                  dot={false}
+                  activeDot={{ r: 4, stroke: 'var(--surface-1)', strokeWidth: 2 }}
+                  isAnimationActive={false}
+                  connectNulls
+                />
+              )}
+              {marks.map((m) =>
+                m.y === undefined ? (
+                  <ReferenceLine
+                    key={`anomaly-${m.t}`}
+                    x={m.t}
+                    stroke="var(--status-critical)"
+                    strokeDasharray="2 3"
+                    strokeOpacity={0.7}
+                  />
+                ) : (
+                  <ReferenceDot
+                    key={`anomaly-${m.t}`}
+                    x={m.t}
+                    y={m.y}
+                    r={5}
+                    fill="var(--status-critical)"
+                    stroke="var(--surface-1)"
+                    strokeWidth={2}
+                    ifOverflow="extendDomain"
+                  />
+                ),
+              )}
               {selection?.b !== undefined && (
                 <ReferenceArea
                   x1={selection.a}
@@ -525,6 +651,24 @@ export function ChartPanel(props: Props) {
             </ComposedChart>
           </ResponsiveContainer>
         </div>
+      )}
+
+      {showAi && view === 'chart' && (marks.length > 0 || ai!.forecast) && (
+        <p className="panel-legend muted small">
+          <span>
+            <span className="swatch" style={{ background: series[0].color }} /> pomiar
+          </span>
+          {ai!.forecast && (
+            <span>
+              <span className="swatch swatch-dashed" /> prognoza ({ai!.forecast.model})
+            </span>
+          )}
+          {marks.length > 0 && (
+            <span>
+              <span className="legend-anomaly" aria-hidden /> anomalia AI
+            </span>
+          )}
+        </p>
       )}
 
       {!single && series.length > 0 && (
