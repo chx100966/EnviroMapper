@@ -1132,11 +1132,85 @@ a.stat:hover {
 .segmented button:hover {
   color: var(--text-primary);
 }
-.segmented button.active {
+.segmented button.active,
+.segmented button[aria-pressed='true'] {
   background: var(--surface-1);
   color: var(--text-primary);
   font-weight: 600;
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+}
+.query-input {
+  position: relative;
+}
+.query-field {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface-1);
+  padding: 0 0.35rem 0 0.7rem;
+}
+.query-field:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.query-field.has-error {
+  border-color: var(--status-critical);
+}
+.query-field svg {
+  color: var(--text-secondary);
+  flex: none;
+}
+.query-field input,
+.query-field input:focus,
+.query-field input:focus-visible {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  box-shadow: none;
+  background: transparent;
+  padding: 0.55rem 0;
+  font-family: ui-monospace, 'Cascadia Mono', 'DejaVu Sans Mono', monospace;
+  font-size: 0.92rem;
+  color: var(--text-primary);
+}
+.query-suggestions {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 4px);
+  min-width: 260px;
+  max-width: 100%;
+  z-index: 30;
+  list-style: none;
+  margin: 0;
+  padding: 0.25rem;
+}
+.query-suggestions li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.35rem 0.55rem;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+.query-suggestions li[aria-selected='true'] {
+  background: var(--surface-3);
+}
+.query-help {
+  margin-top: 0.6rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: var(--radius-control);
+  background: var(--surface-2);
+  max-width: 78ch;
+}
+.query-help p {
+  margin: 0 0 0.5rem;
+}
+.query-examples {
+  margin: 0;
+  padding-left: 1.1rem;
 }
 .chips {
   display: flex;
