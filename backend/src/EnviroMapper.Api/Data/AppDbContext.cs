@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EnviroMapper.Api.Data;
 
-/// <summary>The enviromapper_app database (users, devices, thresholds, alerts, dashboards). EF Core migrations in Data/Migrations.</summary>
+/// <summary>The enviromapper_app database (users, devices, thresholds, alerts, dashboards, encrypted secrets, AI settings). EF Core migrations in Data/Migrations.</summary>
 public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
 {
     public DbSet<User> Users => Set<User>();
@@ -10,6 +10,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<Threshold> Thresholds => Set<Threshold>();
     public DbSet<Alert> Alerts => Set<Alert>();
     public DbSet<Dashboard> Dashboards => Set<Dashboard>();
+    public DbSet<Secret> Secrets => Set<Secret>();
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
+    public DbSet<AiSettings> AiSettings => Set<AiSettings>();
+    public DbSet<SettingsAudit> SettingsAudit => Set<SettingsAudit>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
@@ -60,6 +64,34 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.Property(d => d.Description).HasMaxLength(512);
             e.Property(d => d.Definition).HasColumnType("jsonb");
             e.HasOne<User>().WithMany().HasForeignKey(d => d.OwnerId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        model.Entity<Secret>(e =>
+        {
+            e.ToTable("secrets");
+            e.HasKey(x => x.Name);
+            e.Property(x => x.Name).HasMaxLength(128);
+            e.Property(x => x.Hint).HasMaxLength(32);
+        });
+
+        model.Entity<DataProtectionKey>(e => e.ToTable("data_protection_keys"));
+
+        model.Entity<AiSettings>(e =>
+        {
+            e.ToTable("ai_settings");
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Provider).HasMaxLength(32);
+            e.Property(x => x.EscalationModel).HasMaxLength(64);
+            e.Property(x => x.AgentModel).HasMaxLength(64);
+            e.Property(x => x.MonthlyBudgetUsd).HasPrecision(12, 2);
+        });
+
+        model.Entity<SettingsAudit>(e =>
+        {
+            e.ToTable("settings_audit");
+            e.HasIndex(x => x.At);
+            e.Property(x => x.Area).HasMaxLength(32);
+            e.Property(x => x.Change).HasMaxLength(1024);
         });
     }
 }

@@ -2,6 +2,7 @@ using EnviroMapper.Api.Alerts;
 using EnviroMapper.Api.Auth;
 using EnviroMapper.Api.Data;
 using EnviroMapper.Api.Endpoints;
+using EnviroMapper.Api.Secrets;
 using EnviroMapper.Api.Notifications;
 using EnviroMapper.Api.Telemetry;
 using EnviroMapper.Contracts;
@@ -23,6 +24,8 @@ var builder = WebApplication.CreateBuilder(args);
 
 // snake_case tables and columns, like the telemetry database (db/telemetry/migrations), so hand-written
 // SQL needs no quoted identifiers in either database.
+builder.Services.AddEnviroMapperDataProtection();
+builder.Services.AddScoped<SecretStore>();
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("App")
             ?? throw new InvalidOperationException("ConnectionStrings:App is not set"))
@@ -120,6 +123,7 @@ api.MapDeviceEndpoints();
 api.MapAlertEndpoints();
 api.MapReportEndpoints();
 api.MapDashboardEndpoints();
+api.MapSettingsEndpoints();
 api.MapHub<TelemetryHub>("/hubs/telemetry");
 
 app.Run();
