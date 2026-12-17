@@ -1,0 +1,107 @@
+{
+  "agriculture": {
+    "soil_moisture": {
+      "min": 25.99,
+      "max": 42.43,
+      "precision": 0.976998904709748,
+      "recall": 0.2526912181303116,
+      "f1": 0.4015304974116588,
+      "recall_spike": 1.0,
+      "recall_drift": 0.5453333333333333,
+      "recall_stuck": 0.0,
+      "recall_noise": 0.09353507565337002
+    },
+    "temperature": {
+      "min": 6.6,
+      "max": 23.14,
+      "precision": 0.3197278911564626,
+      "recall": 0.16395348837209303,
+      "f1": 0.2167563412759416,
+      "recall_spike": 0.5,
+      "recall_drift": 0.1746276322547509,
+      "recall_stuck": 0.164,
+      "recall_noise": 0.06751054852320675
+    },
+    "humidity": {
+      "min": 50.12,
+      "max": 91.73,
+      "precision": 0.014647137150466045,
+      "recall": 0.009977324263038548,
+      "f1": 0.011869436201780416,
+      "recall_spike": 0.5,
+      "recall_drift": 0.016101694915254237,
+      "recall_stuck": 0.0,
+      "recall_noise": 0.0017421602787456446
+    }
+  },
+  "industry": {
+    "vibration": {
+      "min": 2.5,
+      "max": 4.55,
+      "precision": 0.22012281530467642,
+      "recall": 0.21504383940932165,
+      "f1": 0.21755368814192344,
+      "recall_spike": 0.8333333333333334,
+      "recall_drift": 0.3241650294695481,
+      "recall_stuck": 0.13150684931506848,
+      "recall_noise": 0.0847457627118644
+    },
+    "temperature": {
+      "min": 58.44,
+      "max": 71.22,
+      "precision": 0.653400188028831,
+      "recall": 0.4172503502101261,
+      "f1": 0.5092818759159746,
+      "recall_spike": 1.0,
+      "recall_drift": 0.565565886502084,
+      "recall_stuck": 0.15402124430955993,
+      "recall_noise": 0.2007233273056058
+    },
+    "pressure": {
+      "min": 5.49,
+      "max": 6.55,
+      "precision": 0.3275747508305648,
+      "recall": 0.3377869133264817,
+      "f1": 0.33260246247259234,
+      "recall_spike": 1.0,
+      "recall_drift": 0.5743555849306015,
+      "recall_stuck": 0.0,
+      "recall_noise": 0.17492260061919504
+    }
+  },
+  "weather": {
+    "temperature": {
+      "min": 4.0,
+      "max": 16.67,
+      "precision": 0.4170673076923077,
+      "recall": 0.3717857142857143,
+      "f1": 0.3931268882175227,
+      "recall_spike": 1.0,
+      "recall_drift": 0.5853658536585366,
+      "recall_stuck": 0.0,
+      "recall_noise": 0.183206106870229
+    },
+    "pressure": {
+      "min": 993.64,
+      "max": 1026.13,
+      "precision": 1.0,
+      "recall": 0.05021141649048626,
+      "f1": 0.09562154001006543,
+      "recall_spike": 1.0,
+      "recall_drift": 0.2956521739130435,
+      "recall_stuck": 0.0,
+      "recall_noise": 0.040740740740740744
+    },
+    "wind_speed": {
+      "min": 2.54,
+      "max": 29.65,
+      "precision": 0.4770164787510841,
+      "recall": 0.2824858757062147,
+      "f1": 0.3548387096774194,
+      "recall_spike": 1.0,
+      "recall_drift": 0.45601617795753285,
+      "recall_stuck": 0.0,
+      "recall_noise": 0.16730038022813687
+    }
+  }
+}
