@@ -122,6 +122,7 @@ export function Layout() {
               <span className="nav-section nav-label">Administracja</span>
               <NavItem to="/admin/devices" icon="cpu" label="Rejestr urządzeń" />
               <NavItem to="/admin/users" icon="users" label="Użytkownicy" />
+              <NavItem to="/admin/ai" icon="sparkle" label="Ustawienia AI" />
             </>
           )}
         </nav>
