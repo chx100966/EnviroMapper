@@ -318,7 +318,7 @@ const FN_LABEL: Record<AggFn, string> = {
 const groupValue = (s: Subject, by: Field) => s[by]
 const groupLabel = (s: Subject, by: Field) => (by === 'mode' ? s.modeLabel : by === 'device' ? s.name : s[by])
 
-function statOf(points: DataPoint[], by: Stat): number {
+export function statOf(points: DataPoint[], by: Stat): number {
   if (points.length === 0) return -Infinity
   if (by === 'last') return points[points.length - 1].avg
   if (by === 'min') return Math.min(...points.map((p) => p.min))

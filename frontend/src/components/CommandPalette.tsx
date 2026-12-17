@@ -28,6 +28,7 @@ export function CommandPalette({ onClose, setTheme }: { onClose: () => void; set
     const pages: Command[] = [
       { id: 'p-home', label: 'Przegląd', icon: 'grid', keywords: 'dashboard start', run: go('/') },
       { id: 'p-explore', label: 'Eksplorator', icon: 'explore', keywords: 'porownaj wykres', run: go('/explore') },
+      { id: 'p-dashboards', label: 'Dashboardy', icon: 'layout', keywords: 'panele widok kql', run: go('/dashboards') },
       { id: 'p-reports', label: 'Raporty', icon: 'report', keywords: 'pdf csv druk zestawienie', run: go('/reports') },
       { id: 'p-alerts', label: 'Alerty', icon: 'bell', keywords: 'alarmy', run: go('/alerts') },
       { id: 'p-account', label: 'Moje konto', icon: 'user', keywords: 'haslo powiadomienia', run: go('/account') },
@@ -35,6 +36,13 @@ export function CommandPalette({ onClose, setTheme }: { onClose: () => void; set
         ? ([
             { id: 'p-devices', label: 'Rejestr urządzeń', icon: 'cpu', keywords: 'admin', run: go('/admin/devices') },
             { id: 'p-users', label: 'Użytkownicy', icon: 'users', keywords: 'admin konta', run: go('/admin/users') },
+            {
+              id: 'p-ai',
+              label: 'Ustawienia AI',
+              icon: 'sparkle',
+              keywords: 'admin llm ml klucz api model claude',
+              run: go('/admin/ai'),
+            },
           ] satisfies Command[])
         : []),
     ]

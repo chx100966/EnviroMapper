@@ -84,3 +84,80 @@ public sealed class Alert
     public Guid? AcknowledgedBy { get; set; }
     public DateTimeOffset? AcknowledgedAt { get; set; }
 }
+
+/// <summary>
+/// A dashboard saved on the server: its panels (queries, chart types, layout) as JSON the frontend
+/// owns. Private to its owner unless Shared; admins see and edit all.
+/// </summary>
+public sealed class Dashboard
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public required string Name { get; set; }
+    public string? Description { get; set; }
+    public Guid OwnerId { get; set; }
+    public bool Shared { get; set; }
+    /// <summary>JSON object with a "panels" array (jsonb).</summary>
+    public required string Definition { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>
+/// A secret set in the app (e.g. an AI provider API key), encrypted with Data Protection
+/// (Secrets/SecretStore). Hint is the mask shown in the UI; the value is never returned by the API.
+/// </summary>
+public sealed class Secret
+{
+    public required string Name { get; set; }
+    public required string Ciphertext { get; set; }
+    public required string Hint { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+    public Guid? UpdatedBy { get; set; }
+}
+
+/// <summary>The Data Protection key ring, kept in the database (Secrets/DbXmlRepository).</summary>
+public sealed class DataProtectionKey
+{
+    public int Id { get; set; }
+    public string? FriendlyName { get; set; }
+    public required string Xml { get; set; }
+}
+
+public static class AiProviders
+{
+    public const string None = "none";
+    public const string Anthropic = "anthropic";
+    public static readonly string[] All = [None, Anthropic];
+}
+
+/// <summary>
+/// AI settings (one row): provider, models for ML escalation and the platform agent, when the ML
+/// score is uncertain enough to ask the LLM, and the call limits. Read on each use: no restart.
+/// </summary>
+public sealed class AiSettings
+{
+    public int Id { get; set; } = 1;
+    public string Provider { get; set; } = AiProviders.None;
+    public string EscalationModel { get; set; } = "claude-haiku-5-5";
+    public string AgentModel { get; set; } = "claude-sonnet-5-5";
+    public bool EscalationEnabled { get; set; }
+    public bool AgentEnabled { get; set; }
+    /// <summary>ML anomaly scores in [UncertaintyMin, UncertaintyMax] go to the LLM.</summary>
+    public double UncertaintyMin { get; set; } = 0.4;
+    public double UncertaintyMax { get; set; } = 0.7;
+    public int MaxCallsPerHour { get; set; } = 60;
+    public int MaxCallsPerDay { get; set; } = 500;
+    public decimal MonthlyBudgetUsd { get; set; } = 10;
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public Guid? UpdatedBy { get; set; }
+}
+
+/// <summary>Who changed which settings when; secret values are never written here.</summary>
+public sealed class SettingsAudit
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public DateTimeOffset At { get; set; }
+    public Guid? UserId { get; set; }
+    public required string Area { get; set; }
+    public required string Change { get; set; }
+}

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../api/client'
-import type { AiResultsResult, Alert, Device, ModeInfo, ReadingsResult } from '../api/types'
+import type { AiResultsResult, Alert, DashboardInfo, Device, ModeInfo, ReadingsResult } from '../api/types'
 import { aiWindow, resolveRange, type TimeRange } from './timeRange'
 
 export const useModes = () =>
@@ -53,4 +53,14 @@ export const aiQuery = (deviceId: string, range: TimeRange, refetchInterval: num
   refetchInterval,
   placeholderData: (previous: AiResultsResult | undefined, query?: { queryKey: readonly unknown[] }) =>
     query?.queryKey[1] === deviceId ? previous : undefined,
+})
+
+export const dashboardsQuery = {
+  queryKey: ['dashboards'],
+  queryFn: () => api<DashboardInfo[]>('/dashboards'),
+}
+
+export const dashboardQuery = (id: string) => ({
+  queryKey: ['dashboards', id],
+  queryFn: () => api<DashboardInfo>(`/dashboards/${encodeURIComponent(id)}`),
 })

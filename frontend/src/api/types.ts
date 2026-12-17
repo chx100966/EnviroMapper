@@ -176,3 +176,47 @@ export interface ModeReport {
   sensors: SensorSummary[]
   alerts: AlertCounts
 }
+
+/** GET /dashboards; the definition is the frontend's panel JSON (lib/dashboards). */
+export interface DashboardInfo {
+  id: string
+  name: string
+  description: string | null
+  shared: boolean
+  ownerId: string
+  ownerName: string
+  canEdit: boolean
+  definition: unknown
+  createdAt: string
+  updatedAt: string
+}
+
+export interface DashboardRequest {
+  name: string
+  description: string | null
+  shared: boolean
+  definition: { panels: unknown[] }
+}
+
+/** GET /settings/ai (admin). The API key itself is never returned, only its mask. */
+export interface AiSettings {
+  provider: 'none' | 'anthropic'
+  escalationModel: string
+  agentModel: string
+  escalationEnabled: boolean
+  agentEnabled: boolean
+  uncertaintyMin: number
+  uncertaintyMax: number
+  maxCallsPerHour: number
+  maxCallsPerDay: number
+  monthlyBudgetUsd: number
+  apiKey: { hint: string; updatedAt: string } | null
+  updatedAt: string
+}
+
+export interface SettingsAuditEntry {
+  at: string
+  user: string | null
+  area: string
+  change: string
+}

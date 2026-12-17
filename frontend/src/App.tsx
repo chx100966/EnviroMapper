@@ -6,14 +6,19 @@ import { LiveTelemetryProvider } from './live/LiveTelemetry'
 import { AccountPage } from './pages/AccountPage'
 import { AdminDevicesPage } from './pages/AdminDevicesPage'
 import { AdminUsersPage } from './pages/AdminUsersPage'
+import { AdminAiPage } from './pages/AdminAiPage'
 import { AlertsPage } from './pages/AlertsPage'
 import { ReportsPage } from './pages/ReportsPage'
+import { DashboardListPage } from './pages/DashboardListPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { LoginPage } from './pages/LoginPage'
 
 // The chart pages carry the charting library: loaded only when opened.
 const DevicePage = lazy(() => import('./pages/DevicePage').then((m) => ({ default: m.DevicePage })))
 const ExplorePage = lazy(() => import('./pages/ExplorePage').then((m) => ({ default: m.ExplorePage })))
+const DashboardViewPage = lazy(() =>
+  import('./pages/DashboardViewPage').then((m) => ({ default: m.DashboardViewPage })),
+)
 
 function SignedIn() {
   const { user, loading } = useAuth()
@@ -55,12 +60,29 @@ export default function App() {
         />
         <Route path="alerts" element={<AlertsPage />} />
         <Route path="reports" element={<ReportsPage />} />
+        <Route path="dashboards" element={<DashboardListPage />} />
+        <Route
+          path="dashboards/:id"
+          element={
+            <Suspense fallback={<p className="muted">Wczytywanie…</p>}>
+              <DashboardViewPage />
+            </Suspense>
+          }
+        />
         <Route path="account" element={<AccountPage />} />
         <Route
           path="admin/devices"
           element={
             <AdminOnly>
               <AdminDevicesPage />
+            </AdminOnly>
+          }
+        />
+        <Route
+          path="admin/ai"
+          element={
+            <AdminOnly>
+              <AdminAiPage />
             </AdminOnly>
           }
         />

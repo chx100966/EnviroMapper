@@ -26,6 +26,8 @@ public sealed class AppDbFactAttribute : FactAttribute
 }
 
 /// <summary>Bugs found running the whole system (PRACAINYNI-70).</summary>
+// Tests that migrate the shared app test database must not run in parallel.
+[Collection("app-db")]
 public class IntegrationFixTests
 {
     private static async Task<AppDbContext> MigratedAppDbAsync()
